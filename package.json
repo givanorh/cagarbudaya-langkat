@@ -1,0 +1,30 @@
+{
+  "name": "cagarbudaya-langkat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Peta cagar budaya dan ODCB Kabupaten Langkat",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "set-password": "node --disable-warning=ExperimentalWarning src/cli.js set-password",
+    "seed": "node --disable-warning=ExperimentalWarning src/cli.js seed",
+    "vendor": "node scripts/copy-vendor.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "backup": "node --disable-warning=ExperimentalWarning src/cli.js backup"
+  },
+  "dependencies": {
+    "express": "5.1.0",
+    "fast-xml-parser": "5.2.5",
+    "fflate": "0.8.2",
+    "multer": "2.0.2",
+    "sharp": "0.34.4"
+  },
+  "devDependencies": {
+    "leaflet": "1.9.4",
+    "leaflet.markercluster": "1.5.3"
+  }
+}

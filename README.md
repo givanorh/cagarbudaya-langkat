@@ -1,0 +1,66 @@
+# Peta Cagar Budaya Kabupaten Langkat
+
+Peta web Cagar Budaya (CB) dan Objek Diduga Cagar Budaya (ODCB) se-Kabupaten Langkat di `cagarbudaya.zivdec.io`, dengan panel admin untuk menambah dan mengubah data.
+
+## Fitur
+
+Peta publik:
+- Peta Leaflet yang bisa di-zoom sampai tingkat bangunan, dengan batas 23 kecamatan dan batas kabupaten dari OpenStreetMap.
+- Tiga peta dasar: peta yang mengikuti tema (CARTO Voyager atau Dark Matter), citra satelit Esri, dan OpenStreetMap.
+- Mode gelap dan terang, tersimpan di peramban.
+- Klik penanda memunculkan jendela ringkasan: foto utama, status, kategori, lokasi, koordinat, nomor dan tanggal SK beserta PDF, tombol Google Maps dan Rute.
+- Laci detail berisi galeri foto, deskripsi lengkap, nilai penting, dan sumber. Setiap objek punya tautan sendiri, misalnya `/#masjid-azizi`.
+- Pencarian dan filter status, kecamatan, kategori; pengelompokan penanda pada zoom jauh; tombol lokasi saya.
+- Unduhan KML (dibuka di Google Earth dan Google My Maps) dan GeoJSON.
+
+Panel admin (`/admin`, satu akun):
+- Tambah, ubah, hapus objek; status draf atau terbit.
+- Lokasi dari klik peta, geser penanda, tempel tautan Google Maps (termasuk tautan pendek `maps.app.goo.gl`), atau teks koordinat desimal dan derajat-menit-detik. Kecamatan terisi otomatis dari koordinat.
+- Unggah foto (otomatis dikecilkan ke WebP 1600 px dan gambar mini 480 px, metadata EXIF dibuang) dan PDF SK.
+- Impor KML/KMZ dari Google My Maps sebagai draf.
+- Kode objek otomatis `LKT-<nomor kecamatan>-<urut>`, misalnya `LKT-11-001`.
+
+## Isian data objek
+
+| Kelompok | Isian |
+|---|---|
+| Identitas | nama, nama lain, status (CB/ODCB), kategori (benda, bangunan, struktur, situs, kawasan), peringkat (nasional, provinsi, kabupaten) |
+| Penetapan | nomor SK, tanggal SK, PDF SK, nomor registrasi nasional |
+| Lokasi | lintang, bujur, akurasi (tepat/perkiraan), kecamatan, desa/kelurahan, alamat |
+| Fisik | periode, bahan, kondisi (baik, rusak ringan, rusak berat, puing), pemilik, pengelola |
+| Narasi | ringkasan (maks. 400 karakter), deskripsi, nilai penting, sumber |
+| Media | foto (keterangan, sumber, foto utama) |
+| Internal | catatan internal (tidak tampil publik), status terbit |
+
+Syarat terbit: nama, status, kategori, kecamatan, dan koordinat terisi.
+
+## Struktur
+
+```
+src/server.js     API dan berkas statis (Express 5)
+src/db.js         skema SQLite (node:sqlite bawaan Node 22)
+src/objek.js      validasi, kode otomatis, serialisasi publik/admin
+src/auth.js       login admin tunggal (scrypt, cookie HttpOnly, pembatas percobaan)
+src/geo.js        batas kecamatan, titik dalam poligon, pembaca tautan Google Maps
+src/kml.js        ekspor KML/GeoJSON, impor KML/KMZ
+src/cli.js        set-password, seed, backup
+public/           halaman publik, admin, pustaka peta lokal, batas wilayah
+test/             tabel uji API/keamanan (npm test) dan uji peramban (test/e2e.py)
+```
+
+## Pengembangan lokal
+
+```bash
+npm install
+npm run vendor            # salin Leaflet ke public/vendor (sudah ada di repo)
+npm run seed              # 14 objek Tanjung Pura
+npm run set-password
+COOKIE_SECURE=0 npm start # http://localhost:8080
+npm test
+```
+
+Deploy: lihat [DEPLOY.md](DEPLOY.md).
+
+## Sumber data dan lisensi
+
+Batas kecamatan dan kabupaten: OpenStreetMap (ODbL), relasi 8483352 dan 23 relasi kecamatan, disederhanakan ±20 m. Data awal Tanjung Pura berasal dari tesis Givano Ramadhan (Magister Perencanaan Kepariwisataan ITB). Koordinat objek bertanda perkiraan perlu diverifikasi di lapangan.

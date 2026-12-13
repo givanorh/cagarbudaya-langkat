@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Peta Cagar Budaya Kabupaten Langkat</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+</svg>
+
+<section id="login" class="login" hidden>
+  <form id="flogin" class="box">
+    <h1>Admin peta cagar budaya</h1>
+    <p class="muted">Kabupaten Langkat</p>
+    <label>Nama pengguna<input name="username" autocomplete="username" required value="admin"></label>
+    <label>Kata sandi<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="lerr" role="alert"></p>
+    <button class="pri" type="submit">Masuk</button>
+    <a href="/" class="muted">Kembali ke peta publik</a>
+  </form>
+</section>
+
+<div id="adm" class="adm" hidden>
+  <header class="top">
+    <div class="brand"><h1>Admin peta cagar budaya</h1><small id="stat"></small></div>
+    <a href="/" target="_blank" rel="noopener">Lihat peta publik</a>
+    <button class="ib" id="theme" aria-label="Ganti mode gelap atau terang"></button>
+    <button id="logout">Keluar</button>
+  </header>
+  <div class="abody">
+    <aside class="alist">
+      <div class="atools">
+        <button class="pri" id="new">Objek baru</button>
+        <button id="imp">Impor KML/KMZ</button>
+        <input type="file" id="impfile" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" hidden>
+        <label class="vh" for="aq">Cari</label><input id="aq" type="search" placeholder="Cari nama, kode, kecamatan">
+        <div class="chips" role="group" aria-label="Status tayang">
+          <button class="chip" data-f="semua" aria-pressed="true">Semua</button><button class="chip" data-f="draf" aria-pressed="false">Draf</button><button class="chip" data-f="terbit" aria-pressed="false">Terbit</button>
+        </div>
+      </div>
+      <div id="alist" class="items" role="list"></div>
+    </aside>
+    <main class="edit" id="edit">
+      <div class="empty" id="empty"><h2>Pilih objek di daftar, atau buat objek baru</h2><p class="muted">Objek berstatus draf tidak tampil di peta publik. Objek baru dapat diterbitkan setelah nama, status, kategori, kecamatan, dan koordinat terisi.</p></div>
+      <form id="form" hidden novalidate>
+        <div class="fhead"><div><span id="fkode" class="muted"></span><h2 id="fname">Objek baru</h2></div>
+          <label class="toggle"><input type="checkbox" name="terbit"> <span>Terbitkan di peta publik</span></label></div>
+
+        <fieldset><legend>1. Identitas</legend>
+          <div class="g2">
+            <label class="wide">Nama objek *<input name="nama" maxlength="200" required></label>
+            <label class="wide">Nama lain <small>(pisahkan dengan koma)</small><input name="nama_lain" maxlength="300"></label>
+            <label>Status *<select name="status"><option value="ODCB">ODCB (Objek Diduga Cagar Budaya)</option><option value="CB">CB (Cagar Budaya, sudah ditetapkan)</option></select></label>
+            <label>Kategori *<select name="kategori"><option value="">Pilih kategori</option><option value="benda">Benda</option><option value="bangunan">Bangunan</option><option value="struktur">Struktur</option><option value="situs">Situs</option><option value="kawasan">Kawasan</option></select></label>
+            <label>Peringkat<select name="peringkat"><option value="">Belum ada / tidak berlaku</option><option value="nasional">Nasional</option><option value="provinsi">Provinsi</option><option value="kabupaten">Kabupaten</option></select></label>
+          </div>
+        </fieldset>
+
+        <fieldset><legend>2. Penetapan</legend>
+          <div class="g2">
+            <label>Nomor SK<input name="sk_nomor" maxlength="200" placeholder="contoh: 435-26/K/2023"></label>
+            <label>Tanggal SK<input name="sk_tanggal" type="date"></label>
+            <label>Nomor registrasi nasional<input name="no_registrasi" maxlength="100"></label>
+            <div class="fileblk"><span>Dokumen SK (PDF, maks. 20 MB)</span><div id="skbox" class="muted">Simpan objek terlebih dahulu.</div></div>
+          </div>
+        </fieldset>
+
+        <fieldset><legend>3. Lokasi</legend>
+          <label>Tempel tautan Google Maps atau koordinat
+            <span class="inline"><input id="gpaste" placeholder="https://maps.app.goo.gl/… atau 3.891568, 98.423989"><button type="button" id="gbtn">Ambil</button></span></label>
+          <p class="muted small">Atau klik di peta untuk menaruh titik, lalu geser penanda bila perlu.</p>
+          <div id="mmap" class="mmap" aria-label="Peta penentuan lokasi"></div>
+          <div class="g3">
+            <label>Lintang *<input name="lat" inputmode="decimal" placeholder="3.891568"></label>
+            <label>Bujur *<input name="lon" inputmode="decimal" placeholder="98.423989"></label>
+            <label>Akurasi<select name="akurasi"><option value="tepat">Tepat (diukur/terverifikasi)</option><option value="perkiraan">Perkiraan</option></select></label>
+          </div>
+          <div class="g3">
+            <label>Kecamatan *<select name="kecamatan" id="selkec"><option value="">Otomatis dari koordinat</option></select></label>
+            <label>Desa/kelurahan<input name="desa" maxlength="120"></label>
+            <label>Alamat<input name="alamat" maxlength="300"></label>
+          </div>
+        </fieldset>
+
+        <fieldset><legend>4. Fisik dan pengelolaan</legend>
+          <div class="g2">
+            <label>Periode / tahun pembuatan<input name="periode" maxlength="120" placeholder="contoh: 1899-1902"></label>
+            <label>Bahan utama<input name="bahan" maxlength="200"></label>
+            <label>Kondisi<select name="kondisi"><option value="">Belum dinilai</option><option value="baik">Baik</option><option value="rusak ringan">Rusak ringan</option><option value="rusak berat">Rusak berat</option><option value="puing">Tinggal puing</option></select></label>
+            <label>Pemilik<input name="pemilik" maxlength="200"></label>
+            <label class="wide">Pengelola<input name="pengelola" maxlength="200"></label>
+          </div>
+        </fieldset>
+
+        <fieldset><legend>5. Narasi</legend>
+          <label>Ringkasan <small>(tampil di jendela ringkasan peta, maks. 400 karakter) <span id="rcount"></span></small><textarea name="ringkasan" maxlength="400" rows="3"></textarea></label>
+          <label>Deskripsi lengkap <small>(pisahkan paragraf dengan baris kosong)</small><textarea name="deskripsi" rows="8"></textarea></label>
+          <div class="checks" role="group" aria-label="Nilai penting"><span>Nilai penting</span>
+            <label><input type="checkbox" name="nilai" value="sejarah"> Sejarah</label><label><input type="checkbox" name="nilai" value="ilmu pengetahuan"> Ilmu pengetahuan</label><label><input type="checkbox" name="nilai" value="pendidikan"> Pendidikan</label><label><input type="checkbox" name="nilai" value="agama"> Agama</label><label><input type="checkbox" name="nilai" value="kebudayaan"> Kebudayaan</label>
+          </div>
+          <label>Sumber / rujukan<textarea name="sumber" rows="3"></textarea></label>
+        </fieldset>
+
+        <fieldset><legend>6. Foto</legend>
+          <div id="fotobox" class="muted">Simpan objek terlebih dahulu.</div>
+        </fieldset>
+
+        <fieldset><legend>7. Catatan internal <small>(tidak tampil di publik)</small></legend>
+          <textarea name="catatan_internal" rows="3"></textarea>
+        </fieldset>
+
+        <p class="err" id="ferr" role="alert"></p>
+        <div class="fbar"><button class="pri" type="submit" id="save">Simpan</button><button type="button" id="cancel">Batal</button><span class="sp"></span><button type="button" class="danger" id="del">Hapus objek</button></div>
+      </form>
+    </main>
+  </div>
+</div>
+
+<dialog id="dlg" class="dlg"><form method="dialog"><h3 id="dlgt"></h3><p id="dlgm"></p><div class="fbar"><button value="cancel">Batal</button><button value="ok" class="pri" id="dlgok">Ya</button></div></form></dialog>
+
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>

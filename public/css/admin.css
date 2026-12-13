@@ -1,0 +1,58 @@
+.login{min-height:100dvh;display:grid;place-items:center;padding:16px}
+.box{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:28px;width:min(400px,100%);display:grid;gap:12px}
+.box h1{font-size:26px}
+label{display:grid;gap:4px;font-size:14px;font-weight:500;align-content:start}
+label small{font-weight:400;color:var(--mute)}
+.err{color:var(--acc);margin:0;min-height:1em;font-weight:500}
+.small{font-size:13px;margin:0}
+.adm{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+.adm .top a{font-size:14px}
+.abody{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0}
+.alist{border-right:1px solid var(--line);background:var(--pan);display:flex;flex-direction:column;min-height:0}
+.atools{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border-bottom:1px solid var(--line)}
+.atools input,.atools .chips{grid-column:1/-1}
+.items{overflow:auto;flex:1}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;width:100%;text-align:left;min-height:56px}
+.it:hover,.it[aria-current=true]{background:var(--soft)}
+.it b{font-size:15px}.it small{color:var(--mute);font-size:12px;grid-column:1/-1}
+.tag-draf{font-size:12px;color:var(--acc);font-weight:700}
+.edit{overflow:auto;padding:16px 20px 0}
+.empty{max-width:560px;margin:60px auto;text-align:center}
+.empty h2{font-size:24px;margin-bottom:8px}
+#form{max-width:980px;margin:0 auto}
+.fhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.fhead h2{font-size:28px}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:700;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:44px}
+.toggle input{width:20px;height:20px;min-height:0}
+fieldset{border:1px solid var(--line);border-radius:10px;background:var(--pan);margin:0 0 14px;padding:14px 16px 16px;display:grid;gap:10px}
+legend{font-weight:700;padding:0 6px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
+.wide{grid-column:1/-1}
+@media(max-width:700px){.g2,.g3{grid-template-columns:minmax(0,1fr)}}
+.inline{display:flex;gap:8px}.inline button{flex:none}
+.mmap{height:340px;border-radius:8px;border:1px solid var(--line)}
+.checks{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px}
+.checks>span{font-weight:500;width:100%}
+.checks label{display:flex;align-items:center;gap:6px;font-weight:400;min-height:36px}
+.checks input,.toggle input{width:18px;height:18px;min-height:0}
+.fileblk{display:grid;gap:6px;font-size:14px;font-weight:500}
+.fbar{position:sticky;bottom:0;background:var(--bg);display:flex;gap:8px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.fbar .sp{flex:1}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.photo{border:1px solid var(--line);border-radius:8px;overflow:hidden;display:grid}
+.photo img{width:100%;height:120px;object-fit:cover;display:block}
+.photo .pi{padding:6px;display:grid;gap:4px}
+.photo .pi input{min-height:36px;font-size:14px;padding:4px 8px}
+.photo .pi div{display:flex;gap:4px}
+.photo .pi button{min-height:34px;font-size:13px;padding:0 8px;flex:1}
+.photo.main{outline:3px solid var(--acc)}
+.upl{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.upl label{flex:1;min-width:160px}
+.invalid{border-color:var(--acc)!important;outline:1px solid var(--acc)}
+.ferr{color:var(--acc);font-size:13px;font-weight:500}
+.dlg{border:1px solid var(--line);border-radius:12px;background:var(--pan);color:var(--ink);padding:20px;width:min(440px,92vw)}
+.dlg::backdrop{background:rgba(0,0,0,.45)}
+.dlg h3{font-size:20px;margin-bottom:8px}
+.dlg .fbar{position:static;background:none;border:0;justify-content:flex-end;padding:8px 0 0}
+@media(max-width:900px){.abody{grid-template-columns:minmax(0,1fr)}.alist{max-height:40dvh;border-right:0;border-bottom:1px solid var(--line)}.edit{padding:12px}}
