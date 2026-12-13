@@ -2,6 +2,10 @@
 /* global L */
 var CB = (function () {
   'use strict';
+  // Kunci API CARTO untuk tile peta dasar. Nilai ini tampil di peramban
+  // (melekat pada URL tile), jadi bukan rahasia; batasi pemakaiannya lewat
+  // pengaturan domain di akun CARTO bila kuota menjadi masalah.
+  var CARTO_KEY = 'cb1_5pnu_1_943fdbe7493685bcde668d52';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   async function api(url, opt) {
@@ -17,9 +21,16 @@ var CB = (function () {
   }
 
   var ATTR_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  var ATTR_CARTO = ATTR_OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  // Tile CARTO memakai kunci API pada parameter ?key=, sehingga host tunggal
+  // basemaps.cartocdn.com dipakai langsung (tanpa subdomain {s}).
+  var CARTO = {
+    light: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=' + CARTO_KEY,
+    dark: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=' + CARTO_KEY
+  };
   var BASE = {
-    light: { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', o: { subdomains: 'abcd', maxZoom: 20, attribution: ATTR_OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' } },
-    dark: { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', o: { subdomains: 'abcd', maxZoom: 20, attribution: ATTR_OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' } },
+    light: { url: CARTO.light, o: { maxZoom: 20, attribution: ATTR_CARTO } },
+    dark: { url: CARTO.dark, o: { maxZoom: 20, attribution: ATTR_CARTO } },
     osm: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', o: { subdomains: 'abc', maxZoom: 19, attribution: ATTR_OSM } },
     sat: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', o: { maxZoom: 19, attribution: 'Citra &copy; Esri, Maxar, Earthstar Geographics' } },
   };
