@@ -222,7 +222,11 @@ async function buildKawasan() {
   const [env, base, props] = await Promise.all([st.env ? st.env : getJSON('env.json'), loadGLTF('env-base.gltf'), loadGLTF('env-props.gltf')]);
   st.env = env;
   fixMaterials(base.scene);
-  base.scene.traverse(o => { if (o.isMesh && /Medan|Jalan_laterite/.test(o.name)) o.castShadow = false; });
+  base.scene.traverse(o => {
+    if (!o.isMesh) return;
+    if (/Medan|Jalan_laterite/.test(o.name)) o.castShadow = false;
+    if (o.material && o.material.name === 'M_laterite') { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -8; }
+  });
   grp.add(base.scene);
   // instans rumah dan vegetasi
   const inst = env.instances;
@@ -596,6 +600,8 @@ function frame(now) {
   resize();
   stepFly(now);
   controls.update(dt);
+  const dn = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.008, 0.3, 6);
+  if (Math.abs(dn - camera.near) > 0.05) { camera.near = dn; camera.updateProjectionMatrix(); }
   if (st.mode === 'kawasan') {
     const t = controls.target;
     if (st.env) {
