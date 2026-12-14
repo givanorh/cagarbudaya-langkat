@@ -138,12 +138,25 @@ for (const [s, lat, lon] of KASUS) {
 }
 test('parseLokasi: teks tanpa koordinat -> null', () => { assert.equal(parseLokasi('Masjid Azizi Tanjung Pura'), null); assert.equal(parseLokasi('https://example.com/abc'), null); });
 
+test('halaman HTML memberi nomor versi pada CSS/JS, berkas bernomor versi disimpan lama', async () => {
+  const r = await fetch(base + '/');
+  const html = await r.text();
+  assert.equal(r.headers.get('cache-control'), 'no-cache');
+  const m = html.match(/src="(\/js\/app\.js\?v=[0-9a-f]{10})"/);
+  assert.ok(m, 'app.js tanpa nomor versi');
+  const j = await fetch(base + m[1]);
+  assert.equal(j.status, 200);
+  assert.match(j.headers.get('cache-control'), /immutable/);
+  const plain = await fetch(base + '/js/app.js');
+  assert.equal(plain.headers.get('cache-control'), 'no-cache');
+});
+
 test('halaman model 3D dan berkas model tersaji (dengan kompresi untuk .bin)', async () => {
   const p = await fetch(base + '/3d');
   assert.equal(p.status, 200);
   const html = await p.text();
   assert.match(html, /<canvas id="cv"/);
-  assert.match(html, /src="\/js\/3d\.js"/);
+  assert.match(html, /src="\/js\/3d\.js\?v=[0-9a-f]{10}"/);
   assert.doesNotMatch(html, /<script>(?!<)/, 'tanpa skrip sebaris (CSP)');
   const cat = await (await fetch(base + '/model3d/aset.json')).json();
   assert.ok(cat.kawasan && cat.aset.length >= 12);

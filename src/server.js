@@ -175,7 +175,41 @@ const uploadsStatic = express.static(UPLOAD_DIR, { maxAge: '30d', immutable: tru
   setHeaders: (res, p) => { if (p.endsWith('.pdf')) res.set('Content-Disposition', 'inline'); else res.set('Content-Security-Policy', "default-src 'none'; sandbox"); } });
 app.use('/uploads', (req, res, next) => (/^\/(foto\/[a-f0-9]{24}(_t)?\.webp|sk\/[a-f0-9]{24}\.pdf)$/.test(req.path) ? uploadsStatic(req, res, next) : res.status(404).end()));
 app.use('/model3d', express.static(path.resolve('public/model3d'), { maxAge: '1d', index: false }));
-app.use(express.static(path.resolve('public'), { extensions: ['html'], maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache'); } }));
+// Halaman HTML diberi nomor versi pada setiap tautan CSS/JS (?v=<sidik isi>), sehingga peramban selalu memakai
+// pasangan HTML, CSS, dan JS yang sama setelah pembaruan. Berkas bernomor versi boleh disimpan lama di peramban.
+const PUBLIC_DIR = path.resolve('public');
+const assetVer = new Map();
+function verOf(rel) {
+  const f = path.join(PUBLIC_DIR, rel);
+  if (!f.startsWith(PUBLIC_DIR + path.sep)) return null;
+  let st; try { st = fs.statSync(f); } catch { return null; }
+  const c = assetVer.get(f);
+  if (c && c.m === st.mtimeMs) return c.v;
+  const v = crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 10);
+  assetVer.set(f, { m: st.mtimeMs, v }); return v;
+}
+const htmlCache = new Map();
+app.get(/^\/([a-z0-9-]*?)(\.html)?$/, (req, res, next) => {
+  const name = req.params[0] || 'index';
+  const f = path.join(PUBLIC_DIR, name + '.html');
+  let st; try { st = fs.statSync(f); } catch { return next(); }
+  let c = htmlCache.get(f);
+  if (!c || c.m !== st.mtimeMs) {
+    const html = fs.readFileSync(f, 'utf8').replace(/(src|href)="(\/(?:js|css|vendor)\/[^"?#]+)"/g, (m, attr, url) => {
+      const v = verOf(url.slice(1)); return v ? `${attr}="${url}?v=${v}"` : m;
+    });
+    c = { m: st.mtimeMs, html, etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 16) + '"' };
+    htmlCache.set(f, c);
+  }
+  res.set({ 'Cache-Control': 'no-cache', ETag: c.etag });
+  if (req.headers['if-none-match'] === c.etag) return res.status(304).end();
+  res.type('html').send(c.html);
+});
+app.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: 0, setHeaders: (res, p) => {
+  if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache');
+  else if (res.req && res.req.query && res.req.query.v) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  else res.set('Cache-Control', 'no-cache');
+} }));
 
 // ---------- Galat ----------
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));
