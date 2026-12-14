@@ -88,3 +88,36 @@ Proporsi tubuh yang sedikit gempal dan perut yang menonjol mengikuti arahan reko
 Berkas GLB menyertakan tekstur, kerangka 21 tulang dan klip `Walk` berdurasi 1,2 detik. Model menghadap +Z dengan sumbu atas +Y dan telapak sepatu pada Y = 0. Tinggi model termasuk penutup kepala sekitar 1,64 m.
 
 Klip berulang di tempat. Untuk menggerakkan tokoh di sepanjang jalur, gunakan `THREE.AnimationMixer` pada `gltf.scene`, mainkan `gltf.animations.find(clip => clip.name === 'Walk')`, lalu panggil `mixer.update(dt)` setiap bingkai dengan `dt` dalam detik. Gerakkan grup induk ke depan sekitar 0,72 m/detik pada kecepatan klip normal. Sesuaikan perpindahan dengan skala model dan kecepatan putar klip.
+
+### Tokoh kawasan
+
+Tampilan kawasan Langkat Era Sultan Abdul Aziz memuat sekitar 250 orang yang bergerak. Dari jauh mereka digambar sebagai sosok sederhana. Saat kamera mendekat (dalam radius 150 m, paling banyak 40 orang terdekat; 90 m dan 16 orang pada mode detail ringan), sosok itu diganti tokoh rinci berkerangka 21 tulang, sama dengan rangka Sultan. Dalam jarak 30 m dipakai versi paling rinci (sekitar 36 ribu segitiga, tekstur kulit 1024 piksel); di luar itu dipakai versi ringan (sekitar 4 ribu segitiga). Berkas dimuat bertahap hanya ketika dibutuhkan.
+
+[![Tokoh kawasan dari dekat](tools/model3d/tokoh/tokoh-dekat.jpg)](tools/model3d/tokoh/pratinjau.jpg)
+
+| Berkas `public/model3d/tokoh/` | Peran di kawasan | Klip |
+|---|---|---|
+| `warga-pria-1`, `warga-pria-2` | Warga bersarung, bersongkok atau berdestar | `Walk`, `Idle` |
+| `warga-wanita-1` | Perempuan berbaju kurung, kain batik, dan selendang; sebagian menjunjung bakul | `Walk`, `WalkBasket`, `Idle` |
+| `santri` | Santri membaca kitab di lapangan Masjid Azizi | `SitRead`, `Walk` |
+| `pedagang-melayu`, `pedagang-tionghoa` | Pedagang di kaki lima Pecinan; pedagang Tionghoa keliling dengan pikulan | `Sell`, `Idle`, `WalkPikul`, `Walk` |
+| `petani` | Petani memikul cangkul, menuntun kerbau, dan menjadi kusir pedati | `WalkHoe`, `WalkLead`, `Drive`, `Walk`, `Idle` |
+| `kuli` | Kuli bongkar muat di dermaga | `WalkSack`, `Walk`, `Idle` |
+| `pembawa-payung`, `pengawal` | Bentara pembawa payung kuning dan pengawal bertombak di belakang Sultan | `WalkUmbrella`, `WalkSpear`, `Idle` |
+| `kerbau`, `pedati` | Kerbau rawa berkerangka dan pedati beratap kajang dengan roda yang berputar | `Walk`, `Idle` |
+
+Setiap tokoh punya versi `-lod1.glb` yang lebih ringan. Benda bawaan (kitab, bakul, karung, cangkul, pikulan, payung, tombak) adalah mesh bernama `Prop_*` dan hanya tampil pada klipnya. Kecepatan rancangan tiap klip berjalan tersimpan di `asset.extras.kecepatan` agar langkah kaki sesuai kecepatan gerak di jalur. Pengelola tokoh ada di `web3d/people.js`.
+
+Tubuh, tekstur kulit, mata, alis, bulu mata, dan rambut berasal dari MakeHuman yang berlisensi CC0 (bebas dipakai tanpa atribusi). Warna kulit disesuaikan ke rona sawo matang. Pakaian (baju teluk belanga, baju kurung, tui-khim, sarung pelikat, kain batik, kain samping songket), penutup kepala, benda bawaan, kerbau, pedati, dan semua gerak dibuat prosedural dengan skrip di `tools/model3d/tokoh/`. Semua wajah adalah rekaan.
+
+Membangun ulang (Python 3 dengan numpy, scipy, scikit-image, Pillow, cairocffi, dan modul `bpy`, serta `gltf-transform`):
+
+```
+git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/makehuman /tmp/mh
+git -C /tmp/mh sparse-checkout set --no-cone '/makehuman/data/3dobjs/*' '/makehuman/data/targets/*' '/makehuman/data/rigs/*' '/makehuman/data/eyes/*'
+# unduh makehuman_system_assets_cc0.zip dari https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+unzip makehuman_system_assets_cc0.zip 'skins/*' 'hair/*' 'eyebrows/*' 'eyelashes/*' 'eyes/*' -d /tmp/mhsys
+MH_DATA=/tmp/mh/makehuman/data MH_SYS=/tmp/mhsys tools/model3d/tokoh/build_web.sh
+```
+
+Pratinjau tokoh tanpa membuka situs: jalankan `python3 -m http.server 8099` di `tools/model3d/tokoh/preview/` (taut `three` ke `node_modules/three` dan `out` ke folder GLB), lalu `python3 shot.py gambar.png "f=out/kuli.glb&clip=WalkSack"`.

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Life } from './life.js';
 
 const BASE = '/model3d/';
@@ -104,6 +105,7 @@ function fixMaterials(root) {
 
 // ------------------------------------------------------------------ pemuat
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
 // Tekstur dalam GLB memakai URL blob. Muat lewat img sesuai CSP situs.
 loader.register(parser => {
   if (parser.json.images?.some(image => image.bufferView !== undefined)) parser.textureLoader = texLoader;
@@ -303,7 +305,8 @@ async function buildKawasan() {
   const sultan = st.cat.aset.find(x => x.slug === 'sultan-abdul-aziz');
   let sg = null;
   if (sultan) { try { sg = await loadGLTF(sultan.file); } catch (e) { sg = null; } }
-  st.life = new Life({ scene: grp, env, root: base.scene, sultanGLTF: sg, waterZ: env.water_z });
+  st.life = new Life({ scene: grp, env, root: base.scene, sultanGLTF: sg, waterZ: env.water_z, quality: st.quality,
+    load: f => loader.loadAsync(BASE + f) });
   for (const L of st.life.shipLabels()) addLabel(L.text, new THREE.Vector3(), L.text.startsWith('Sultan') ? 'tokoh' : 'kapal', null, L.obj, L.dz);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -546,7 +549,7 @@ function startFollow(obj, name) {
   st.follow = obj;
   const p = obj.pos;
   const d = camera.position.clone().sub(controls.target);
-  const want = obj === (st.life && st.life.sultan) ? 14 : 45;
+  const want = obj.followDist || (obj === (st.life && st.life.sultan) ? 14 : 45);
   d.setLength(want); d.y = Math.max(d.y, want * 0.45);
   flyTo(p.clone(), p.clone().add(d));
   st.followName = name;
@@ -575,7 +578,8 @@ function renderInfo(a, fromKawasan) {
   if (a.slug === 'kawasan') {
     life = '<div class="life"><p class="lh">Ikuti aktivitas</p><div class="acts">' +
       [['perahu', 'Perahu dagang ke Istana Darussalam'], ['bongkar', 'Bongkar muat di Dermaga Pecinan'], ['sultan', 'Sultan Abdul Aziz di alun-alun'],
-        ['lapangan', 'Pelajar membaca di lapangan Masjid Azizi'], ['pedati', 'Pedati di jalan raya']]
+        ['lapangan', 'Pelajar membaca di lapangan Masjid Azizi'], ['pasar', 'Pedagang di pertokoan Pecinan'], ['pedati', 'Pedati kerbau di jalan raya'],
+        ['kerbau', 'Petani menuntun kerbau']]
         .map(([k, t]) => `<button type="button" data-follow="${k}">${esc(t)}</button>`).join('') + '</div></div>';
   }
   $('#info').innerHTML = `<h2>${esc(a.nama)}</h2><p class="meta">${status} <span>${esc(a.masa)}</span></p>` +
@@ -588,9 +592,10 @@ function renderInfo(a, fromKawasan) {
       if (!st.life) { toast('Kawasan masih dimuat.'); return; }
       const o = st.life.focus(b.dataset.follow);
       if (!o) return;
-      if (b.dataset.follow === 'lapangan' || b.dataset.follow === 'bongkar') {
+      if (b.dataset.follow === 'lapangan' || b.dataset.follow === 'bongkar' || b.dataset.follow === 'pasar') {
         stopFollow();
-        const t = o.pos.clone(), d = camera.position.clone().sub(controls.target).setLength(40); d.y = Math.max(d.y, 18);
+        const t = o.pos.clone(), d = o.view ? o.view.clone() : camera.position.clone().sub(controls.target).setLength(o.viewDist || 40);
+        if (!o.view) d.y = Math.max(d.y, (o.viewDist || 40) * 0.42);
         flyTo(t, t.clone().add(d));
       } else startFollow(o, b.textContent);
     };
@@ -710,6 +715,7 @@ function frame(now) {
       t.y = THREE.MathUtils.clamp(t.y, 0, 40);
     }
     if (camera.position.y < t.y + 2) camera.position.y = t.y + 2;
+    if (st.life) st.life.camPos.copy(camera.position);
     if (st.life && st.playing) st.life.update(dt);
     if (st.follow && !st.fly) {
       _fp.copy(st.follow.pos).sub(controls.target);

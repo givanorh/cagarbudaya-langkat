@@ -22,7 +22,7 @@ app.set('trust proxy', 'loopback, uniquelocal');
 const TILE_HOSTS = 'https://*.tile.openstreetmap.org https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://server.arcgisonline.com';
 app.use((req, res, next) => {
   res.set({
-    'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob: ${TILE_HOSTS}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`,
+    'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob: ${TILE_HOSTS}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'DENY',

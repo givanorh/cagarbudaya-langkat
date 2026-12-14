@@ -3,6 +3,7 @@
 // Koordinat data: x timur, y utara, z atas (meter). Three.js: (x, z, -y).
 import * as THREE from 'three';
 import { clone as skelClone } from 'three/addons/utils/SkeletonUtils.js';
+import { People } from './people.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 let seed = 7;
@@ -81,6 +82,7 @@ class Crowd {
   }
   pose(p) {
     const { M, R, T, Q } = this;
+    if (p.av) { for (const m of this.parts) m.setMatrixAt(p.i, this.zero); return; }
     const walk = p.mode === 'walk' || p.mode === 'carry';
     const sw = walk ? Math.sin(p.phase) * 0.55 : 0;
     const sit = p.mode === 'sit';
@@ -165,8 +167,13 @@ function makeUmbrella() {
 
 // ------------------------------------------------------------------ dunia hidup
 export class Life {
-  constructor({ scene, env, root, sultanGLTF, waterZ }) {
+  constructor({ scene, env, root, sultanGLTF, waterZ, load, quality }) {
     this.scene = scene; this.env = env; this.root = root; this.t = 0;
+    this.camPos = new THREE.Vector3(0, 1e6, 0);
+    const lite = quality === 'ringan';
+    this.people = load ? new People({ scene, load, max: lite ? 16 : 40, radius: lite ? 90 : 150, near: lite ? 18 : 30, shadows: !lite }) : null;
+    this.agents = [];
+    this.load = load;
     this.group = new THREE.Group(); this.group.name = 'kehidupan'; scene.add(this.group);
     this.crowd = new Crowd(this.group, 420);
     this.ships = []; this.walkers = []; this.carts = []; this.trackers = {};
@@ -197,7 +204,7 @@ export class Life {
         const porters = [];
         for (let k = 0; k < st.porters; k++) {
           const p = this.crowd.add({ mode: 'stand', hat: 'caping', baju: pick(['#e8e2c8', '#f2efe6', '#c8a060']), pos: stack.clone().add(new THREE.Vector3(k * 0.8 - 0.8, 0, 1.5)) });
-          if (p) { p.task = { k, leg: 'idle', t: rnd() * 3 }; porters.push(p); }
+          if (p) { p.task = { k, leg: 'idle', t: rnd() * 3 }; porters.push(p); this.agent(p, 'kuli', { carry: 'WalkSack', stand: 'Idle', walk: 'Walk' }); }
         }
         sh.docks.push({ st, dock, stack, sacks, porters, count: 6 });
       }
@@ -212,17 +219,27 @@ export class Life {
     for (let k = 0; k < nWalk; k++) {
       const path = walkPaths[k % walkPaths.length];
       if (path.len < 20) continue;
-      const p = this.crowd.add({ mode: 'walk', longKain: rnd() < 0.4, basket: rnd() < 0.12 });
+      const u = rnd();
+      const role = u < 0.28 ? ['warga-pria-1', 'Walk'] : u < 0.46 ? ['warga-pria-2', 'Walk'] : u < 0.62 ? ['warga-wanita-1', 'Walk'] : u < 0.74 ? ['warga-wanita-1', 'WalkBasket']
+        : u < 0.82 ? ['santri', 'Walk'] : u < 0.92 ? ['petani', 'WalkHoe'] : ['pedagang-tionghoa', 'WalkPikul'];
+      const p = this.crowd.add({ mode: 'walk', longKain: rnd() < 0.4, basket: role[1] === 'WalkBasket', hat: role[0] === 'petani' || role[0] === 'pedagang-tionghoa' ? 'caping' : undefined });
       if (!p) break;
-      p.path = path; p.s = rnd() * path.len; p.dir = rnd() < 0.5 ? 1 : -1; p.speed = 1.0 + rnd() * 0.5; p.side = (rnd() < 0.5 ? -1 : 1) * (1.2 + rnd());
+      p.path = path; p.s = rnd() * path.len; p.dir = rnd() < 0.5 ? 1 : -1; p.speed = 0.95 + rnd() * 0.35; p.side = (rnd() < 0.5 ? -1 : 1) * (1.2 + rnd());
       if (p.basket) p.hat = 'none';
       this.walkers.push(p);
+      this.agent(p, role[0], { walk: role[1], stand: 'Idle' });
     }
     // ---- pedagang dan pembeli di depan toko
     for (const m of env.life.market || []) {
-      const p = this.crowd.add({ mode: 'stand', basket: rnd() < 0.25, longKain: rnd() < 0.5 });
+      const u = rnd();
+      const p = this.crowd.add({ mode: 'stand', basket: false, longKain: rnd() < 0.5 });
       if (!p) break;
       p.pos.set(m[0], 0.05, -m[1]); p.yaw = m[2] + Math.PI / 2; p.idle = true;
+      if (u < 0.75) {
+        // pedagang berdiri di tepi kaki lima menghadap jalan; pembeli tetap di jalan menghadap toko
+        p.pos.x += Math.sin(p.yaw) * 1.9; p.pos.z += Math.cos(p.yaw) * 1.9; p.yaw += Math.PI;
+        this.agent(p, u < 0.42 ? 'pedagang-melayu' : 'pedagang-tionghoa', { stand: 'Sell' });
+      } else this.agent(p, u < 0.88 ? 'warga-wanita-1' : 'warga-pria-1', { stand: 'Idle' });
     }
     // ---- pelajar membaca di lapangan Masjid Azizi
     const L = env.life.lawn;
@@ -235,6 +252,7 @@ export class Life {
         const p = this.crowd.add({ mode: rnd() < 0.8 ? 'sit' : 'read', hat: 'songkok', baju: pick(['#ffffff', '#f2efe6', '#e8e2c8']), longKain: true });
         if (!p) break;
         p.pos.copy(lerpQ(u, v)); p.yaw = rnd() * 6.28; p.idle = true;
+        this.agent(p, 'santri', { sit: 'SitRead', read: 'SitRead', walk: 'Walk' });
         if (k === 0) this.trackers.lapangan = { pos: p.pos.clone() };
       }
     }
@@ -249,21 +267,73 @@ export class Life {
       if (clip) mixer.clipAction(clip).play();
       const bearer = this.crowd.add({ mode: 'umbrella', hat: 'songkok', baju: '#f0c419', kain: '#3a2a6a' });
       const guard = this.crowd.add({ mode: 'walk', hat: 'songkok', baju: '#2a2a2a', kain: '#f0c419' });
+      if (bearer) { this.agent(bearer, 'pembawa-payung', { umbrella: 'WalkUmbrella' }); bearer.speed = 0.72; }
+      if (guard) { this.agent(guard, 'pengawal', { walk: 'WalkSpear' }); guard.speed = 0.72; }
       const umb = makeUmbrella(); this.group.add(umb);
       this.sultan = { obj: sultan, mixer, path: sp, s: 0, bearer, guard, umb, pos: new THREE.Vector3(), label: 'Sultan Abdul Aziz' };
       this.trackers.sultan = this.sultan;
     }
-    // ---- pedati di jalan raya
+    // ---- pedati kerbau di jalan raya
+    this.beasts = [];
+    const cartFiles = load ? Promise.all([load('tokoh/pedati.glb'), load('tokoh/kerbau.glb')]).catch(() => null) : Promise.resolve(null);
     for (const cflat of (env.life.carts || []).slice(0, 4)) {
       const path = new Path(cflat, 3);
       if (path.len < 80) continue;
-      const cart = makeCart(); this.group.add(cart.g);
-      const driver = this.crowd.add({ mode: 'walk', hat: 'caping' });
-      this.carts.push({ ...cart, path, s: rnd() * path.len, dir: rnd() < 0.5 ? 1 : -1, speed: 1.1, driver, pos: new THREE.Vector3() });
+      const g = new THREE.Group(); this.group.add(g);
+      const driver = this.crowd.add({ mode: 'sit', hat: 'caping' });
+      const c = { g, wheels: [], legs: [], path, s: rnd() * path.len, dir: rnd() < 0.5 ? 1 : -1, speed: 1.0, driver, pos: new THREE.Vector3(), label: 'Pedati kerbau' };
+      if (driver) { driver.avPos = new THREE.Vector3(); this.agent(driver, 'petani', { sit: 'Drive' }); }
+      this.carts.push(c);
+      cartFiles.then(res => {
+        if (!res) { const k = makeCart(); g.add(k.g); c.wheels = k.wheels; c.legs = k.legs; return; }
+        const [pg, kg] = res;
+        const ped = pg.scene.clone(true); ped.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        g.add(ped);
+        ped.traverse(o => { if (o.name === 'RodaKiri' || o.name === 'RodaKanan') c.wheels.push(o); });
+        c.beast = this.makeBeast(kg, g, new THREE.Vector3(0, 0, 2.05));
+      });
     }
     if (this.carts[0]) this.trackers.pedati = this.carts[0];
+    // ---- petani menuntun kerbau tanpa gerobak
+    this.leads = [];
+    const longPaths = walkPaths.filter(w => w.len > 120).sort((a, b) => b.len - a.len).slice(0, 3);
+    for (const path of longPaths) {
+      const p = this.crowd.add({ mode: 'walk', hat: 'caping' });
+      if (!p) break;
+      p.path = path; p.s = 20 + rnd() * (path.len - 40); p.dir = rnd() < 0.5 ? 1 : -1; p.speed = 0.85; p.side = 1.6;
+      this.agent(p, 'petani', { walk: 'WalkLead' });
+      this.walkers.push(p);
+      const L = { p, beast: null, pos: new THREE.Vector3(), rope: null };
+      this.leads.push(L);
+      cartFiles.then(res => {
+        if (!res) return;
+        L.beast = this.makeBeast(res[1], this.group, null);
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+        L.rope = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#5a4630' })); L.rope.frustumCulled = false; this.group.add(L.rope);
+      });
+    }
+    if (this.leads[0]) this.trackers.kerbau = this.leads[0].p;
     this.crowd.people.forEach(p => this.crowd.pose(p));
     this.crowd.flush();
+  }
+
+  agent(p, tok, clips) {
+    if (!p) return;
+    p.tok = tok; p.clips = clips;
+    p.clip = () => p.clips[p.mode] || p.clips.walk || p.clips.stand || 'Idle';
+    this.agents.push(p);
+  }
+
+  makeBeast(kg, parent, offset) {
+    const o = skelClone(kg.scene);
+    o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
+    if (offset) o.position.copy(offset);
+    parent.add(o);
+    const mixer = new THREE.AnimationMixer(o);
+    const walk = kg.animations.find(a => a.name === 'Walk'), idle = kg.animations.find(a => a.name === 'Idle');
+    const aw = mixer.clipAction(walk); aw.play(); aw.time = Math.random();
+    let head = null; o.traverse(b => { if (b.isBone && b.name === 'Head') head = b; });
+    return { o, mixer, aw, ai: idle ? mixer.clipAction(idle) : null, head };
   }
 
   shipLabels() {
@@ -368,9 +438,38 @@ export class Life {
       c.pos.x += -dir.z * 2.0; c.pos.z += dir.x * 2.0;
       c.g.position.set(c.pos.x, c.pos.y + 0.05, c.pos.z);
       c.g.rotation.y = Math.atan2(dir.x, dir.z);
-      for (const w of c.wheels) w.rotation.x += c.speed * dt / 0.75;
+      for (const w of c.wheels) w.rotation.x += c.speed * dt / 0.7;
       c.legs.forEach((l, k) => { l.rotation.x = Math.sin(this.t * 4 + k * Math.PI / 2) * 0.35; });
-      if (c.driver) { c.driver.pos.copy(c.pos).addScaledVector(dir, 3.0).add(new THREE.Vector3(-dir.z * 0.9, 0.06, dir.x * 0.9)); c.driver.yaw = c.g.rotation.y; c.driver.phase += dt * 4.5; }
+      if (c.beast) { c.beast.aw.timeScale = c.speed / 0.95; c.beast.mixer.update(dt); }
+      if (c.driver) {
+        const fw = tmp.copy(dir).multiplyScalar(0.62);
+        c.driver.pos.copy(c.pos).add(fw); c.driver.pos.y += 0.9; c.driver.yaw = c.g.rotation.y;
+        c.driver.avPos.copy(c.pos).add(fw); c.driver.avPos.y += 0.53;
+      }
+    }
+    // ---- petani menuntun kerbau
+    for (const L of this.leads) {
+      const p = L.p;
+      if (!L.beast) continue;
+      const sb = THREE.MathUtils.clamp(p.s - p.dir * 2.7, 0, p.path.len);
+      p.path.at(sb, L.pos, dir);
+      if (p.dir < 0) dir.negate();
+      L.pos.x += -dir.z * (p.side - 0.9); L.pos.z += dir.x * (p.side - 0.9); L.pos.y += 0.04;
+      const b = L.beast;
+      b.o.position.copy(L.pos); b.o.rotation.y = Math.atan2(dir.x, dir.z);
+      b.aw.timeScale = p.speed / 0.95; b.mixer.update(dt);
+      if (L.rope && b.head) {
+        const arr = L.rope.geometry.attributes.position;
+        const hand = tmp.copy(p.pos).add(new THREE.Vector3(0, 0.95, 0));
+        if (p.av) { p.av.obj.traverse(o => { if (o.isBone && o.name === 'RightHand') o.getWorldPosition(hand); }); }
+        const nose = new THREE.Vector3(0, -0.25, 0.3); b.head.localToWorld(nose);
+        arr.setXYZ(0, hand.x, hand.y, hand.z); arr.setXYZ(1, nose.x, nose.y, nose.z); arr.needsUpdate = true;
+      }
+    }
+    // ---- tokoh rinci di dekat kamera
+    if (this.people) {
+      this.people.update(dt, this.agents, this.camPos);
+      if (S && S.umb) S.umb.visible = !(S.bearer && S.bearer.av);
     }
     // ---- pose orang diam
     for (const p of this.crowd.people) {
@@ -395,10 +494,19 @@ export class Life {
 
   focus(key) {
     if (key === 'perahu') return this.ships.find(s => s.kind === 'perahu' && s.docks.length);
-    if (key === 'bongkar') { const s = this.ships.find(s => s.kind === 'tongkang' && s.docks.length); return s ? { pos: s.docks[0].dock } : null; }
     if (key === 'sultan') return this.sultan;
-    if (key === 'lapangan') return this.trackers.lapangan;
-    if (key === 'pedati') return this.carts[0];
+    if (key === 'lapangan') return this.trackers.lapangan && { pos: this.trackers.lapangan.pos, viewDist: 16 };
+    if (key === 'bongkar') { const s = this.ships.find(s => s.kind === 'tongkang' && s.docks.length); return s ? { pos: s.docks[0].dock, viewDist: 22 } : null; }
+    if (key === 'pasar') {
+      const m = this.agents.find(a => a.tok && a.tok.startsWith('pedagang') && a.idle);
+      if (!m) return null;
+      // pandang dari jalan di depan toko, setinggi orang dewasa
+      const f = new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw));
+      const side = new THREE.Vector3(f.z, 0, -f.x);
+      return { pos: m.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), view: f.multiplyScalar(8.5).add(side.multiplyScalar(3.5)).add(new THREE.Vector3(0, 2.2, 0)) };
+    }
+    if (key === 'pedati') { const c = this.carts[0]; if (c) c.followDist = 16; return c; }
+    if (key === 'kerbau') { const l = this.leads[0]; if (l) l.p.followDist = 11; return l && l.p; }
     return null;
   }
 }

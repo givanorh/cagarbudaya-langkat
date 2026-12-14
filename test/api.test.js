@@ -151,6 +151,28 @@ test('halaman HTML memberi nomor versi pada CSS/JS, berkas bernomor versi disimp
   assert.equal(plain.headers.get('cache-control'), 'no-cache');
 });
 
+test('tokoh kawasan: setiap peran punya GLB rinci dan ringan dengan klip yang dipakai life.js', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync('web3d/life.js', 'utf8');
+  const ids = [...new Set([...src.matchAll(/'(warga-(?:pria|wanita)-\d|santri|pedagang-(?:melayu|tionghoa)|petani|kuli|pembawa-payung|pengawal)'/g)].map(m => m[1]))];
+  assert.ok(ids.length >= 9, 'peran: ' + ids.join(','));
+  const need = { kuli: 'WalkSack', santri: 'SitRead', 'pembawa-payung': 'WalkUmbrella', pengawal: 'WalkSpear', petani: 'Drive', 'pedagang-tionghoa': 'Sell' };
+  for (const id of ids) {
+    for (const f of [id + '.glb', id + '-lod1.glb']) {
+      const r = await fetch(base + '/model3d/tokoh/' + f);
+      assert.equal(r.status, 200, f);
+      const buf = Buffer.from(await r.arrayBuffer());
+      assert.equal(buf.toString('ascii', 0, 4), 'glTF', f);
+      const json = JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)));
+      assert.equal(json.skins[0].joints.length, 21, f + ' rangka 21 tulang');
+      const clips = json.animations.map(a => a.name);
+      if (need[id]) assert.ok(clips.includes(need[id]), f + ' klip ' + need[id]);
+      assert.ok(json.asset.extras && json.asset.extras.kecepatan, f + ' kecepatan klip');
+    }
+  }
+  for (const f of ['kerbau.glb', 'pedati.glb']) assert.equal((await fetch(base + '/model3d/tokoh/' + f, { method: 'HEAD' })).status, 200, f);
+});
+
 test('halaman model 3D dan berkas model tersaji (dengan kompresi untuk .bin)', async () => {
   const p = await fetch(base + '/3d');
   assert.equal(p.status, 200);

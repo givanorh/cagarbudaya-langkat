@@ -1,0 +1,6 @@
+build/
+cache/
+preview/out/
+preview/three
+preview/web
+__pycache__/

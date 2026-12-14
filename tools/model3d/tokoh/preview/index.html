@@ -1,0 +1,40 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#cfc8bd}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const P = new URLSearchParams(location.search);
+const files = (P.get('f') || 'out/test.glb').split(',');
+const clip = P.get('clip'), T = parseFloat(P.get('t') || '0'), TS = (P.get('ts') || '').split(',').filter(Boolean).map(Number), views = (P.get('v') || '0,90,180').split(',').map(Number);
+const dist = parseFloat(P.get('d') || '3.2'), ty = parseFloat(P.get('y') || '0.95'), W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setPixelRatio(1);
+r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfc8bd');
+scene.add(new THREE.HemisphereLight('#fff6e8', '#7a6a55', 1.3));
+const sun = new THREE.DirectionalLight('#fff2dc', 2.6); sun.position.set(3, 6, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); scene.add(sun);
+const g = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshStandardMaterial({ color: '#b9ad97', roughness: 1 }));
+g.rotation.x = -Math.PI / 2; g.receiveShadow = true; scene.add(g);
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const objs = [];
+let k = 0;
+for (const f of files) {
+  const gl = await loader.loadAsync(f);
+  for (const vdeg of views) {
+    const o = (await loader.loadAsync(f)).scene;
+    o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } if (P.get('hp') && /^Prop_/.test(m.name)) m.visible = false; });
+    o.rotation.y = vdeg * Math.PI / 180;
+    o.position.x = (k - (files.length * views.length - 1) / 2) * parseFloat(P.get('sp') || '0.9');
+    scene.add(o); k++;
+    if (gl.animations.length) {
+      const mx = new THREE.AnimationMixer(o);
+      const c = gl.animations.find(a => a.name === clip) || null;
+      if (c) { mx.clipAction(c).play(); mx.update(TS.length ? TS[(k - 1) % TS.length] : T); }
+    }
+  }
+}
+const cam = new THREE.PerspectiveCamera(parseFloat(P.get('fov') || '30'), W / H, 0.05, 100);
+cam.position.set(0, ty + parseFloat(P.get('cy') || '0.15'), dist); cam.lookAt(0, ty, 0);
+r.render(scene, cam); window.READY = true;
+</script></body></html>
