@@ -341,7 +341,7 @@ export class Life {
     // ---- Sultan
     const S = this.sultan;
     if (S) {
-      const v = 0.75;
+      const v = 0.72;
       S.s = (S.s + v * dt) % (S.path.len - 0.01);
       S.path.at(S.s, S.pos, dir);
       S.obj.position.set(S.pos.x, S.pos.y + 0.06, S.pos.z);

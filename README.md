@@ -71,7 +71,7 @@ Halaman `/3d` menampilkan model 3D cagar budaya Tanjung Pura yang dapat diputar 
 
 ### Potret 3D Sultan Abdul Aziz
 
-Buka [galeri Sultan Abdul Aziz](https://cagarbudaya.zivdec.io/3d#sultan-abdul-aziz) di situs atau unduh [model GLB](public/model3d/sultan-abdul-aziz.glb). Galeri menampilkan pose berdiri. Model ini tidak ditempatkan di peta kawasan.
+Buka [galeri Sultan Abdul Aziz](https://cagarbudaya.zivdec.io/3d#sultan-abdul-aziz) di situs atau unduh [model GLB](public/model3d/sultan-abdul-aziz.glb). Galeri menampilkan pose berdiri. Pada tampilan kawasan Langkat Era Sultan Abdul Aziz, model yang sama berjalan dengan klip `Walk` di alun-alun Istana Darussalam bersama pembawa payung kuning.
 
 [![Pose berdiri dari depan dan samping serta cuplikan langkah Sultan](tools/model3d/sultan-abdul-aziz-views.jpg)](tools/model3d/sultan-abdul-aziz.jpg)
 
