@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Life } from './life.js';
 
 const BASE = '/model3d/';
 const $ = s => document.querySelector(s);
@@ -15,7 +16,7 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const st = {
   cat: null, env: null, mode: null, slug: null, sel: null,
   quality: lite ? 'ringan' : 'penuh', labels: true, spin: false, infoMin: narrow,
-  assets: new Map(), kawasan: null, studio: null, fly: null, busy: 0,
+  assets: new Map(), kawasan: null, studio: null, fly: null, busy: 0, life: null, playing: !reduced, follow: null,
 };
 
 // ------------------------------------------------------------------ dasar three.js
@@ -142,27 +143,31 @@ const pitMat = new THREE.MeshStandardMaterial({ color: '#6e6150', roughness: 1, 
 let studioGround = null;
 function makeStudioGround(obj, r) {
   if (studioGround) { studio.remove(studioGround); studioGround.traverse(o => o.geometry && o.geometry.dispose()); }
-  const holes = [];
-  obj.updateMatrixWorld(true);
-  obj.traverse(m => {
-    if (m.isMesh && m.material === waterMat) {
-      const b = new THREE.Box3().setFromObject(m);
-      if (b.max.y < -0.3) holes.push(b);
-    }
-  });
+  const g = new THREE.Group();
   const shape = new THREE.Shape();
   shape.absarc(0, 0, r * 25, 0, Math.PI * 2, false);
-  const g = new THREE.Group();
-  for (const b of holes) {
+  obj.updateMatrixWorld(true);
+  obj.traverse(m => {
+    if (!(m.isMesh && m.material === waterMat)) return;
+    m.geometry.computeBoundingBox();
+    const bb = m.geometry.boundingBox;
+    const W = new THREE.Box3().copy(bb).applyMatrix4(m.matrixWorld);
+    if (W.max.y > -0.3) return;
+    const c = [[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.max.x, bb.max.z], [bb.min.x, bb.max.z]]
+      .map(([x, z]) => new THREE.Vector3(x, bb.max.y, z).applyMatrix4(m.matrixWorld));
     const h = new THREE.Path();
-    h.moveTo(b.min.x, -b.max.z); h.lineTo(b.min.x, -b.min.z); h.lineTo(b.max.x, -b.min.z); h.lineTo(b.max.x, -b.max.z); h.closePath();
+    c.forEach((p, k) => (k ? h.lineTo(p.x, -p.z) : h.moveTo(p.x, -p.z)));
+    h.closePath();
     shape.holes.push(h);
-    const depth = 0.06 - b.min.y + 0.6;
-    const pit = new THREE.Mesh(new THREE.BoxGeometry(b.max.x - b.min.x, depth, b.max.z - b.min.z), pitMat);
-    pit.position.set((b.min.x + b.max.x) / 2, -0.06 - depth / 2, (b.min.z + b.max.z) / 2);
+    const sx = c[0].distanceTo(c[1]), sz = c[1].distanceTo(c[2]);
+    const depth = 0.06 - W.min.y + 0.6;
+    const pit = new THREE.Mesh(new THREE.BoxGeometry(sx, depth, sz), pitMat);
+    const mid = c[0].clone().add(c[2]).multiplyScalar(0.5);
+    pit.position.set(mid.x, -0.06 - depth / 2, mid.z);
+    pit.rotation.y = Math.atan2(-(c[1].z - c[0].z), c[1].x - c[0].x);
     pit.receiveShadow = true;
     g.add(pit);
-  }
+  });
   const ground = new THREE.Mesh(new THREE.ShapeGeometry(shape, 48), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = r < 4 ? -0.001 : -0.06;
@@ -183,6 +188,11 @@ async function showAsset(slug) {
   studio.visible = true;
   labelsEl.hidden = true; miniEl.hidden = true;
   $('#t-label').hidden = true;
+  $('#t-play').hidden = true;
+  $('#t-quality').hidden = true;
+  $('#back3d').hidden = false;
+  $('#compass').classList.add('solo');
+  stopFollow();
   const token = ++st.busy;
   const g = await loadGLTF(a.file);
   if (token !== st.busy) return;
@@ -190,6 +200,9 @@ async function showAsset(slug) {
   studioObj = g.scene;
   fixMaterials(studioObj);
   studioObj.position.set(0, 0, 0);
+  const site = st.env && st.env.sites[slug];
+  studioObj.rotation.y = site ? site.rot : 0;
+  st.studioYaw = studioObj.rotation.y;
   studio.add(studioObj);
   const box = new THREE.Box3().setFromObject(studioObj);
   const sph = box.getBoundingSphere(new THREE.Sphere());
@@ -203,10 +216,11 @@ async function showAsset(slug) {
   controls.maxPolarAngle = Math.PI / 2 - 0.04;
   controls.screenSpacePanning = true;
   const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (a.potret ? 1.07 : 0.78);
-  const dir = (a.potret ? new THREE.Vector3(-0.18, 0.06, 1) : new THREE.Vector3(0.55, 0.42, 1)).normalize();
+  const dir = (a.potret ? new THREE.Vector3(-0.18, 0.06, 1) : new THREE.Vector3(0.55, 0.42, 1)).normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, studioObj.rotation.y);
   flyTo(center, center.clone().addScaledVector(dir, dist), true);
   st.home = { target: center.clone(), pos: center.clone().addScaledVector(dir, dist) };
   setSpin(!reduced && st.spinPref !== false);
+  $('#compass').hidden = !!a.potret;
 }
 
 // ------------------------------------------------------------------ kawasan
@@ -270,7 +284,7 @@ async function buildKawasan() {
   const hide = env.hide_in_kawasan || {};
   for (const a of st.cat.aset) {
     const p = env.sites[a.slug];
-    if (!p) continue;
+    if (!p || p.noplace) continue;
     loadGLTF(a.file).then(g => {
       const o = g.scene.clone(true);
       fixMaterials(o);
@@ -286,6 +300,12 @@ async function buildKawasan() {
   }
   buildLabels();
   buildMini();
+  const sultan = st.cat.aset.find(x => x.slug === 'sultan-abdul-aziz');
+  let sg = null;
+  if (sultan) { try { sg = await loadGLTF(sultan.file); } catch (e) { sg = null; } }
+  st.life = new Life({ scene: grp, env, root: base.scene, sultanGLTF: sg, waterZ: env.water_z });
+  for (const L of st.life.shipLabels()) addLabel(L.text, new THREE.Vector3(), L.text.startsWith('Sultan') ? 'tokoh' : 'kapal', null, L.obj, L.dz);
+  renderer.shadowMap.needsUpdate = true;
 }
 
 function applyQuality() {
@@ -297,36 +317,41 @@ function applyQuality() {
   renderer.shadowMap.needsUpdate = true;
 }
 
+function addLabel(text, pos, cls, slug, dyn, dz) {
+  const el = document.createElement(slug || dyn ? 'button' : 'span');
+  el.className = 'lbl ' + cls;
+  el.textContent = text;
+  if (slug || dyn) el.type = 'button';
+  if (slug) el.dataset.slug = slug;
+  labelsEl.appendChild(el);
+  const L = { el, pos, cls, dyn, dz: dz || 0 };
+  if (dyn) el.addEventListener('click', () => startFollow(dyn, text));
+  labelList.push(L);
+}
+
 function buildLabels() {
   labelsEl.innerHTML = '';
   labelList = [];
-  const add = (text, pos, cls, slug) => {
-    const el = document.createElement(slug ? 'button' : 'span');
-    el.className = 'lbl ' + cls;
-    el.textContent = text;
-    if (slug) { el.type = 'button'; el.dataset.slug = slug; }
-    labelsEl.appendChild(el);
-    labelList.push({ el, pos, cls });
-  };
   for (const a of st.cat.aset) {
     const p = st.env.sites[a.slug];
     if (!p) continue;
-    const top = a.slug === 'masjid-azizi' ? 62 : 14;
-    add(a.nama.replace(/ \(.*\)$/, ''), new THREE.Vector3(p.x, p.z + top, -p.y), 'site', a.slug);
+    const top = a.slug === 'masjid-azizi' ? 46 : 14;
+    addLabel(a.nama.replace(/ \(.*\)$/, ''), new THREE.Vector3(p.x, p.z + top, -p.y), 'site', a.slug);
   }
-  for (const l of st.env.labels) add(l.text, new THREE.Vector3(l.x, l.z, -l.y), l.kind, null);
+  for (const l of st.env.labels) addLabel(l.text, new THREE.Vector3(l.x, l.z, -l.y), l.kind, null);
 }
 
 const _v = new THREE.Vector3();
-const PRI = { site: 1, air: 2, bangunan: 3, kapal: 4, rujukan: 5 };
+const PRI = { site: 1, tokoh: 2, air: 3, kapal: 4, bangunan: 5, rujukan: 6 };
 function updateLabels() {
   if (labelsEl.hidden) return;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   const cand = [];
   for (const L of labelList) {
+    if (L.dyn) { L.pos.copy(L.dyn.pos); L.pos.y += L.dz; }
     _v.copy(L.pos).project(camera);
     const d = camera.position.distanceTo(L.pos);
-    const far = L.cls === 'site' ? 2600 : (L.cls === 'air' ? 1800 : 700);
+    const far = L.cls === 'site' ? 2600 : (L.cls === 'air' ? 1800 : (L.cls === 'tokoh' ? 260 : 700));
     const ok = _v.z < 1 && _v.x > -1 && _v.x < 1 && _v.y > -1 && _v.y < 0.96 && d < far;
     if (!ok) { L.show = false; continue; }
     L.sx = (_v.x + 1) / 2 * w; L.sy = (1 - _v.y) / 2 * h; L.d = d;
@@ -427,6 +452,11 @@ async function showKawasan(sel) {
   controls.maxPolarAngle = 1.42;
   controls.screenSpacePanning = false;
   $('#t-label').hidden = false;
+  $('#t-play').hidden = false;
+  $('#t-quality').hidden = false;
+  $('#compass').hidden = false;
+  $('#compass').classList.remove('solo');
+  $('#back3d').hidden = true;
   if (!st.kawasan) {
     flyTo(OVERVIEW.target, OVERVIEW.pos, true);
     await buildKawasan();
@@ -478,7 +508,52 @@ function setSpin(on) {
   $('#t-spin').setAttribute('aria-pressed', String(on));
 }
 $('#t-spin').onclick = () => { st.spinPref = !st.spin; setSpin(!st.spin); };
-$('#t-home').onclick = () => { if (st.home) flyTo(st.home.target, st.home.pos); };
+$('#t-home').onclick = () => {
+  stopFollow();
+  if (st.mode !== 'kawasan') { location.hash = 'kawasan'; return; }
+  st.sel = null; renderInfo(st.cat.kawasan); history.replaceState(null, '', '#kawasan');
+  flyTo(OVERVIEW.target, OVERVIEW.pos);
+};
+$('#t-reset').onclick = () => { stopFollow(); if (st.home) flyTo(st.home.target, st.home.pos); };
+function setPlaying(on) {
+  st.playing = on;
+  const b = $('#t-play');
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? 'Jeda gerak kapal dan warga' : 'Jalankan gerak kapal dan warga');
+  b.title = b.getAttribute('aria-label');
+  b.querySelector('use').setAttribute('href', on ? '#i-pause' : '#i-play');
+}
+$('#t-play').onclick = () => setPlaying(!st.playing);
+setPlaying(st.playing);
+// kompas: U di atas saat pandangan menghadap utara; klik untuk menghadap utara
+const compassEl = $('#compass');
+compassEl.onclick = () => {
+  stopFollow();
+  const t = controls.target, d = camera.position.clone().sub(t);
+  const hz = Math.hypot(d.x, d.z);
+  flyTo(t.clone(), new THREE.Vector3(t.x, camera.position.y, t.z + hz));
+};
+function updateCompass() {
+  if (compassEl.hidden) return;
+  const f = controls.target.clone().sub(camera.position);
+  const bearing = Math.atan2(f.x, -f.z) * 180 / Math.PI;
+  compassEl.querySelector('.rose').style.transform = `rotate(${(-bearing).toFixed(1)}deg)`;
+}
+// ikuti kapal, Sultan, atau pedati
+const _fp = new THREE.Vector3();
+function startFollow(obj, name) {
+  if (!obj || !obj.pos) return;
+  st.follow = obj;
+  const p = obj.pos;
+  const d = camera.position.clone().sub(controls.target);
+  const want = obj === (st.life && st.life.sultan) ? 14 : 45;
+  d.setLength(want); d.y = Math.max(d.y, want * 0.45);
+  flyTo(p.clone(), p.clone().add(d));
+  st.followName = name;
+  toast('Mengikuti ' + name + '. Seret layar untuk berhenti mengikuti.');
+}
+function stopFollow() { st.follow = null; }
+controls.addEventListener('start', () => stopFollow());
 $('#t-label').onclick = () => {
   st.labels = !st.labels;
   $('#t-label').setAttribute('aria-pressed', String(st.labels));
@@ -492,14 +567,34 @@ function renderInfo(a, fromKawasan) {
   if (!a) return;
   const status = a.jenis === 'CB' ? '<span class="badge CB">Cagar Budaya</span>' : a.jenis === 'ODCB' ? '<span class="badge ODCB">ODCB</span>' : `<span class="badge muted">${esc(a.jenis)}</span>`;
   let acts = '';
-  if (fromKawasan) acts += `<a class="pri" href="#${esc(a.slug)}">Buka model ini</a>`;
+  if (fromKawasan && !st.env.sites[a.slug]?.noplace) acts += `<a class="pri" href="#${esc(a.slug)}">Buka model ini</a>`;
+  else if (fromKawasan) acts += `<a class="pri" href="#${esc(a.slug)}">Buka model ruas jalan</a>`;
   else if (a.slug !== 'kawasan' && st.cat.aset.some(x => x.slug === a.slug) && a.slug !== 'kapal-dagang' && !a.potret) acts += `<a href="#kawasan/${esc(a.slug)}">Lihat di kawasan</a>`;
   if (a.peta) acts += `<a href="/#${esc(a.slug)}">Buka di peta</a>`;
+  let life = '';
+  if (a.slug === 'kawasan') {
+    life = '<div class="life"><p class="lh">Ikuti aktivitas</p><div class="acts">' +
+      [['perahu', 'Perahu dagang ke Istana Darussalam'], ['bongkar', 'Bongkar muat di Dermaga Pecinan'], ['sultan', 'Sultan Abdul Aziz di alun-alun'],
+        ['lapangan', 'Pelajar membaca di lapangan Masjid Azizi'], ['pedati', 'Pedati di jalan raya']]
+        .map(([k, t]) => `<button type="button" data-follow="${k}">${esc(t)}</button>`).join('') + '</div></div>';
+  }
   $('#info').innerHTML = `<h2>${esc(a.nama)}</h2><p class="meta">${status} <span>${esc(a.masa)}</span></p>` +
     `<p>${esc(a.ringkasan)}</p>` +
     `<details><summary>Catatan rekonstruksi</summary><p>${esc(a.rekonstruksi)}</p>${a.ukuran ? `<p class="muted">${esc(a.ukuran)}.</p>` : ''}</details>` +
-    (acts ? `<div class="acts">${acts}</div>` : '') +
+    (acts ? `<div class="acts">${acts}</div>` : '') + life +
     (fromKawasan ? '<button class="ib close" id="info-x" aria-label="Tutup keterangan"><svg class="icon"><use href="#i-x"/></svg></button>' : '<button class="ib close" id="info-min" aria-expanded="true" aria-label="Ringkas keterangan"><svg class="icon"><use href="#i-chev"/></svg></button>');
+  $('#info').querySelectorAll('[data-follow]').forEach(b => {
+    b.onclick = () => {
+      if (!st.life) { toast('Kawasan masih dimuat.'); return; }
+      const o = st.life.focus(b.dataset.follow);
+      if (!o) return;
+      if (b.dataset.follow === 'lapangan' || b.dataset.follow === 'bongkar') {
+        stopFollow();
+        const t = o.pos.clone(), d = camera.position.clone().sub(controls.target).setLength(40); d.y = Math.max(d.y, 18);
+        flyTo(t, t.clone().add(d));
+      } else startFollow(o, b.textContent);
+    };
+  });
   const x = $('#info-x');
   if (x) x.onclick = () => { st.sel = null; renderInfo(st.cat.kawasan); history.replaceState(null, '', '#kawasan'); updateMini(true); };
   const mn = $('#info-min');
@@ -615,10 +710,18 @@ function frame(now) {
       t.y = THREE.MathUtils.clamp(t.y, 0, 40);
     }
     if (camera.position.y < t.y + 2) camera.position.y = t.y + 2;
+    if (st.life && st.playing) st.life.update(dt);
+    if (st.follow && !st.fly) {
+      _fp.copy(st.follow.pos).sub(controls.target);
+      const k = Math.min(1, dt * 3);
+      _fp.multiplyScalar(k);
+      controls.target.add(_fp); camera.position.add(_fp);
+    }
     kawasanShadow();
     updateLabels();
     updateMini();
   }
+  updateCompass();
   const s = now * 0.00002;
   waterN.offset.set(s * 1.3, s * 0.7);
   renderer.render(scene, camera);
@@ -628,7 +731,7 @@ function frame(now) {
 // ------------------------------------------------------------------ mulai
 (async () => {
   try {
-    st.cat = await getJSON('aset.json');
+    [st.cat, st.env] = await Promise.all([getJSON('aset.json'), getJSON('env.json')]);
   } catch (e) {
     $('#info').innerHTML = '<h2>Data model tidak dapat dimuat</h2><p>Muat ulang halaman. Bila masalah berlanjut, periksa koneksi internet.</p>';
     return;

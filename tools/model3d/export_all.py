@@ -2,7 +2,7 @@ import sys, os, json, time, subprocess
 sys.path.insert(0, '/home/claude/web3d')
 import bpy, lib
 from mathutils import Vector
-import assets_a as A, assets_b as B
+import assets_a as A, assets_b as B, assets_c as CC
 
 OUT = '/home/claude/web3d/out'
 ASSETS = {
@@ -14,6 +14,7 @@ ASSETS = {
     'kolam-pemandian-kesultanan': A.build_kolam,
 }
 ASSETS.update(B.ALL_B)
+ASSETS.update(CC.ALL_C)
 
 def bbox():
     mn = Vector((1e9, 1e9, 1e9)); mx = Vector((-1e9, -1e9, -1e9))
@@ -25,7 +26,7 @@ def bbox():
     return mn, mx
 
 only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-man = {}
+man = json.load(open(os.path.join(OUT, 'manifest_raw.json'))) if os.path.exists(os.path.join(OUT, 'manifest_raw.json')) else {}
 for slug, fn in ASSETS.items():
     if only and slug not in only:
         continue

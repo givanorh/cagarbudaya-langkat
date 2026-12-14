@@ -150,12 +150,15 @@ test('halaman model 3D dan berkas model tersaji (dengan kompresi untuk .bin)', a
   for (const a of cat.aset) {
     const g = await fetch(base + '/model3d/' + a.file);
     assert.equal(g.status, 200, a.file);
+    if (a.file.endsWith('.glb')) continue;
     const j = await g.json();
-    for (const b of j.buffers || []) assert.equal((await fetch(base + '/model3d/' + b.uri, { method: 'HEAD' })).status, 200, b.uri);
+    for (const b of j.buffers || []) if (b.uri) assert.equal((await fetch(base + '/model3d/' + b.uri, { method: 'HEAD' })).status, 200, b.uri);
     for (const im of j.images || []) assert.equal((await fetch(base + '/model3d/' + im.uri, { method: 'HEAD' })).status, 200, im.uri);
   }
   const env = await (await fetch(base + '/model3d/env.json')).json();
-  for (const a of cat.aset) if (a.slug !== 'kapal-dagang') assert.ok(env.sites[a.slug], 'penempatan ' + a.slug);
+  for (const a of cat.aset) if (a.slug !== 'kapal-dagang' && !a.potret) assert.ok(env.sites[a.slug], 'penempatan ' + a.slug);
+  assert.ok(env.routes.length >= 4 && env.life.walk.length > 20, 'data kapal dan warga untuk animasi');
+  for (const r of env.routes) assert.ok(r.pts.length >= 4, 'lintasan ' + r.node);
   const bin = await fetch(base + '/model3d/env-base.bin', { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(bin.headers.get('content-encoding'), 'gzip');
   assert.equal((await fetch(base + '/model3d/tidak-ada.bin')).status, 404);

@@ -29,12 +29,12 @@ PLACE = {
     'situs-istana-darussalam': (68.0, 268.0, 101.0),
     'situs-istana-darul-aman': (231.0, 204.0, 281.0),
     'rumah-datuk-bendahara': (142.0, 292.0, 101.0),
-    'masjid-azizi': (-55.0, -102.0, 101.0),
+    'masjid-azizi': (-46.0, -107.5, 9.0),
     'komplek-makam-kesultanan-langkat': (-112.0, -92.0, 101.0),
     'taman-puisi-amir-hamzah': (-84.0, -40.0, 9.0),
     'sekolah-jam-iyah-mahmudiyah': (-44.0, -200.0, 283.0),
     'kolam-pemandian-kesultanan': (-67.0, -323.0, 192.0),
-    'museum-daerah-kabupaten-langkat': (117.0, 31.0, 65.0),
+    'museum-daerah-kabupaten-langkat': (112.5, 28.9, 65.0),
     'pesanggrahan-kesultanan-siak': (179.0, 506.0, 99.0),
     'komplek-pertokoan-lama': (-284.3, 306.6, 249.0),
     'komplek-pertokoan': (138.3, 169.2, 100.0),
@@ -56,8 +56,8 @@ def to_local(slug, X, Y):
     return (dx * c + dy * s, -dx * s + dy * c)
 
 
+NOPLACE = {'komplek-pertokoan-lama'}  # di kawasan diganti deretan ruko 550 m di kiri-kanan jalan
 FOOT = {  # jejak bangunan untuk kawasan (tanpa jalan dan air milik aset)
-    'komplek-pertokoan-lama': (-36.5, -2.6, 42.0, 16.6),
     'komplek-pertokoan': (-26.0, -2.6, 26.0, 12.4),
 }
 
@@ -65,6 +65,8 @@ FOOT = {  # jejak bangunan untuk kawasan (tanpa jalan dan air milik aset)
 def site_rects(margin=0.0):
     out = []
     for slug in PLACE:
+        if slug in NOPLACE:
+            continue
         if slug in FOOT:
             x0, y0, x1, y1 = FOOT[slug]
         else:
@@ -133,12 +135,10 @@ bs = bs[idx.min():idx.max() + 1]
 mati = np.array([esri_px(*p) for p in MATI_PX])
 mati = np.vstack([mati[0] + (mati[0] - mati[1]) * 0.35, mati, mati[-1] + (mati[-1] - mati[-2]) * 1.0])
 
-# titik ujung baris pertokoan lama (lokal x = 40) menentukan lintasan kanal di Pecinan
-pl_end = to_world('komplek-pertokoan-lama', 40.0, 0.0)
 # kanal di belakang Istana Darussalam: garis tengah pada lokal y = +37,5 (tepi di lokal y = 25,5)
 ds_line = [to_world('situs-istana-darussalam', lx, 37.5) for lx in (-75, -40, 0, 40, 72)]
-CANAL_CTRL = [(-440, 236), (-385, 244), (-330, 252), (pl_end[0] - 6, pl_end[1] - 13), (pl_end[0] + 30, pl_end[1] - 18),
-              (-170, 238), (-100, 220), (-40, 206), (-5, 196)] + ds_line + \
+# ujung barat bermuara ke Sungai Batang Serangan di selatan deretan ruko Pecinan
+CANAL_CTRL = [(-410, 72), (-360, 80), (-300, 92), (-240, 104), (-175, 124), (-105, 150), (-45, 172), (-8, 186)] + ds_line + \
              [(68, 374), (110, 386), (160, 386), (210, 377), (258, 360), (300, 337), (334, 310), (347, 285)]
 canal = catmull(CANAL_CTRL, 3.0)
 kol_in = to_world('kolam-pemandian-kesultanan', 46.0, 0.0)
@@ -295,6 +295,62 @@ for b in BRIDGES:
     _kept.append(b)
 BRIDGES = _kept
 
+def hkey(i, salt=''):
+    return int(hashlib.md5((str(i) + salt).encode()).hexdigest()[:8], 16) / 0xffffffff
+
+
+# ------------------------------------------------------------------ deretan ruko Pecinan (550 m, kiri-kanan jalan)
+_pl = []
+for r in ROADS:
+    if r['name'] == 'Jalan Raya Lintas Sumatera':
+        P = r['pts']
+        m = (P[:, 0] < -150) & (P[:, 1] >= 128) & (P[:, 1] <= 612)
+        _pl += [tuple(q) for q in P[m]]
+_pl = sorted(set(_pl), key=lambda q: -q[1])
+PL_LINE = resample(np.array(_pl), 1.0)
+_PLS = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(PL_LINE, axis=0), axis=1))])
+PL_TREE = cKDTree(PL_LINE)
+_other = np.vstack([r['pts'] for r in ROADS if r['name'] != 'Jalan Raya Lintas Sumatera'])
+_OTREE = cKDTree(_other)
+RUKO = []
+_nrm, _dir = normals(PL_LINE)
+for side in (1, -1):
+    sacc = 2.0
+    while sacc < _PLS[-1] - 19.0:
+        sc = sacc + 9.2
+        i = int(np.searchsorted(_PLS, sc))
+        i = min(i, len(PL_LINE) - 1)
+        c = PL_LINE[i]
+        n = _nrm[i] * side
+        o = c + n * 4.9
+        d_other, _ = _OTREE.query(o + n * 8)
+        dn_w, _, _ = river_d(np.array([o + n * 9]))
+        if d_other < 13 or dn_w[0] < 8:
+            sacc += 7.0
+            continue
+        fx, fy = -n[0], -n[1]
+        RUKO.append(dict(x=float(o[0]), y=float(o[1]), h=h_of(0, 0, fx, fy), front=(float(fx), float(fy)),
+                         along=(float(_dir[i][0]), float(_dir[i][1])), proto='ruko_' + 'abc'[min(2, int(hkey(len(RUKO), 'r') * 3))]))
+        sacc += 19.0
+PL_MID = PL_LINE[len(PL_LINE) // 2]
+# Tepekong Tua dan dermaga di tepi timur Sungai Batang Serangan
+_bs = RIVERS[0]
+_, _bi = _bs['tree'].query([-470.0, 430.0])
+_bn, _bd = normals(_bs['pts'])
+_ne = _bn[_bi] if _bn[_bi][0] > 0 else -_bn[_bi]
+BANK_PC = _bs['pts'][_bi] + _ne * _bs['half']
+TEPEKONG = BANK_PC + _ne * 9.0 + _bd[_bi] * 14.0
+DERMAGA_PC = BANK_PC + _ne * 1.0
+H_RIVER_PC = h_of(0, 0, -_ne[0], -_ne[1])
+# dermaga kecil di Sungai Mati dekat Lapas
+_sm = RIVERS[1]
+_, _si = _sm['tree'].query([329.0, -56.0])
+_sn, _sd = normals(_sm['pts'])
+_nw = _sn[_si] if _sn[_si][0] < 0 else -_sn[_si]
+BANK_LP = _sm['pts'][_si] + _nw * _sm['half']
+DERMAGA_LP = BANK_LP + _nw * 1.0
+H_RIVER_LP = h_of(0, 0, -_nw[0], -_nw[1])
+
 # ------------------------------------------------------------------ rumah kampung
 def obb(pts):
     best = None
@@ -311,10 +367,6 @@ def obb(pts):
         a += math.pi / 2
         L, W = W, L
     return a, L, W
-
-
-def hkey(i, salt=''):
-    return int(hashlib.md5((str(i) + salt).encode()).hexdigest()[:8], 16) / 0xffffffff
 
 
 KEEP_OUT = [  # persegi dunia (x0,y0,x1,y1) halaman terbuka masa itu
@@ -359,6 +411,9 @@ for e in osm['buildings']['elements']:
     cand.append((e['id'], c, a, L, W))
 C = np.array([q[1] for q in cand])
 ok = ~in_rects(C, site_rects(9.0)) & ~in_keepout(C)
+ok &= PL_TREE.query(C)[0] > 30
+ok &= np.hypot(C[:, 0] - TEPEKONG[0], C[:, 1] - TEPEKONG[1]) > 26
+ok &= np.hypot(C[:, 0] - DERMAGA_LP[0], C[:, 1] - DERMAGA_LP[1]) > 14
 ok &= road_clear(C, 5.5) > 0
 dn, _, _ = river_d(C)
 ok &= dn > 11
@@ -385,7 +440,7 @@ for (eid, c, a, L, W), good in zip(cand, ok):
     hd = h_of(0, 0, fx, fy)
     near_main = rs_main[i] and d < 26
     u = hkey(eid, 'p')
-    if near_main and u < 0.55:
+    if near_main and u < 0.55 and d - rs_half[i] > 9.5:
         proto = 'kedai_atap' if u < 0.3 else 'kedai_seng'
     elif L < 7.5:
         proto = 'pondok' if u < 0.45 else 'limas_kecil'
@@ -492,6 +547,8 @@ def free_mask(P, road_m=2.5, water_m=4.0, house_m=6.5, site_m=3.0):
         d, _ = HTREE.query(P)
         ok &= d > house_m
     ok &= ~in_rects(P, site_rects(site_m))
+    ok &= PL_TREE.query(P)[0] > 26
+    ok &= np.hypot(P[:, 0] - TEPEKONG[0], P[:, 1] - TEPEKONG[1]) > 18
     ok &= (P[:, 0] > BX0 + 5) & (P[:, 0] < BX1 - 5) & (P[:, 1] > BY0 + 5) & (P[:, 1] < BY1 - 5)
     return ok
 
@@ -573,46 +630,154 @@ def nearest_on(name, x, y, off=0.0):
     return along(name, i / (len(r['pts']) - 1), off)
 
 
-jx, jy = to_world('situs-istana-darussalam', 8.0, 37.0)
-SHIPS = []
-x, y, a = nearest_on('Terusan Istana (perkiraan)', jx, jy, 0.0)
-SHIPS.append(dict(kind='perahu', x=x + 1.5 * math.cos(a), y=y + 1.5 * math.sin(a), rot=a, label='Perahu dagang Melayu'))
-x, y, a = nearest_on('Terusan Istana (perkiraan)', *to_world('situs-istana-darussalam', 48.0, 37.0), 3.0)
-SHIPS.append(dict(kind='tongkang', x=x, y=y, rot=a + math.pi, label='Tongkang Tionghoa'))
-x, y, a = nearest_on('Terusan Istana (perkiraan)', *to_world('situs-istana-darussalam', -30.0, 37.0), -5.0)
-SHIPS.append(dict(kind='sampan', x=x, y=y, rot=a, label=None))
-x, y, a = nearest_on('Terusan Istana (perkiraan)', *to_world('situs-istana-darussalam', -40.0, 37.0), 5.5)
-SHIPS.append(dict(kind='sampan', x=x, y=y, rot=a + 0.3, label=None))
-x, y, a = nearest_on('Terusan Istana (perkiraan)', pl_end[0] + 8, pl_end[1] - 12, 0.0)
-SHIPS.append(dict(kind='perahu', x=x, y=y, rot=a + math.pi, label=None))
-x, y, a = nearest_on('Terusan Istana (perkiraan)', 190, 380, 0)
-SHIPS.append(dict(kind='sampan', x=x, y=y, rot=a, label=None))
-x, y, a = nearest_on('Sungai Batang Serangan', -420, 250, 6.0)
-SHIPS.append(dict(kind='kapal_api', x=x, y=y, rot=a, label='Kapal api sungai'))
-x, y, a = nearest_on('Sungai Batang Serangan', -470, 360, -8.0)
-SHIPS.append(dict(kind='tongkang', x=x, y=y, rot=a + math.pi, label=None))
-x, y, a = nearest_on('Sungai Batang Serangan', -560, -150, 4.0)
-SHIPS.append(dict(kind='perahu', x=x, y=y, rot=a, label=None))
-x, y, a = nearest_on('Sungai Mati (alur lama)', 335, -60, 0.0)
-SHIPS.append(dict(kind='perahu', x=x, y=y, rot=a, label='Perahu di alur dekat Lapas'))
-x, y, a = nearest_on('Sungai Mati (alur lama)', 340, 230, -4.0)
-SHIPS.append(dict(kind='sampan', x=x, y=y, rot=a, label=None))
-x, y, a = nearest_on('Sungai Mati (alur lama)', 60, -392, 4.0)
-SHIPS.append(dict(kind='sampan', x=x, y=y, rot=a + 0.4, label=None))
-x, y, a = nearest_on('Sungai Mati (alur lama)', 600, 400, 0.0)
-SHIPS.append(dict(kind='tongkang', x=x, y=y, rot=a, label=None))
-# singkirkan nipah di sekitar kapal dan dermaga
-SP = np.array([[s['x'], s['y']] for s in SHIPS] + [[jx, jy]])
+def river_named(name):
+    return [q for q in RIVERS if q['name'] == name][0]
+
+
+def arclen(P):
+    return np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+
+
+def bridge_s(name):
+    r = river_named(name)
+    S = arclen(r['pts'])
+    out = []
+    for b_ in BRIDGES:
+        if b_['river'] == name:
+            _, i = r['tree'].query(b_['mid'])
+            out.append(S[i])
+    return sorted(out)
+
+
+def make_route(name, near_xy, lane, kind, stop_xy=None, dock=None, stack=None, wait=45, speed=2.2, span=None, porters=3, label=None, free=False):
+    """Lintasan kapal di sela dua jembatan (atau seluruh alur bila free=True)."""
+    r = river_named(name)
+    P = r['pts']
+    S = arclen(P)
+    _, i0 = r['tree'].query(near_xy)
+    s0 = S[i0]
+    bs_ = bridge_s(name)
+    lo, hi = 25.0, S[-1] - 25.0
+    if not free:
+        for b_ in bs_:
+            if b_ < s0:
+                lo = max(lo, b_ + 28.0)
+            elif b_ > s0:
+                hi = min(hi, b_ - 28.0)
+    if span:
+        lo, hi = max(lo, s0 - span), min(hi, s0 + span)
+    inb = (P[:, 0] > BX0 + 40) & (P[:, 0] < BX1 - 40) & (P[:, 1] > BY0 + 40) & (P[:, 1] < BY1 - 40)
+    j = i0
+    while j > 0 and inb[j - 1]:
+        j -= 1
+    lo = max(lo, S[j])
+    j = i0
+    while j < len(P) - 1 and inb[j + 1]:
+        j += 1
+    hi = min(hi, S[j])
+    m = (S >= lo) & (S <= hi)
+    nrm, _ = normals(P)
+    Q = resample(P[m] + nrm[m] * lane, 3.0)
+    QS = arclen(Q)
+    stops = []
+    if stop_xy is not None:
+        k = int(np.argmin(np.hypot(Q[:, 0] - stop_xy[0], Q[:, 1] - stop_xy[1])))
+        stops.append(dict(s=round(float(QS[k]), 1), wait=wait, dock=[round(float(v), 2) for v in dock], stack=[round(float(v), 2) for v in stack], porters=porters))
+    return dict(kind=kind, river=name, pts=Q, stops=stops, speed=speed, label=label)
+
+
+DS = 'situs-istana-darussalam'
+jx, jy = to_world(DS, 8.0, 37.0)
+_c = np.array(to_world(DS, 8.0, 37.5))
+_r = river_named('Terusan Istana (perkiraan)')
+_, _ci = _r['tree'].query(_c)
+_cn, _ = normals(_r['pts'])
+_side = 1.0 if np.dot(_cn[_ci], np.array([PLACE[DS][0], PLACE[DS][1]]) - _r['pts'][_ci]) > 0 else -1.0
+ROUTES = [
+    make_route('Terusan Istana (perkiraan)', (jx, jy), _side * 3.2, 'perahu', stop_xy=(jx, jy),
+               dock=to_world(DS, 8.0, 31.5), stack=to_world(DS, 15.0, 21.0), wait=50, speed=1.8, label='Perahu dagang Melayu'),
+    make_route('Sungai Batang Serangan', DERMAGA_PC, 0.0, 'tongkang', stop_xy=DERMAGA_PC, dock=DERMAGA_PC - _ne * 13.0,
+               stack=BANK_PC + _ne * 5.0 - _bd[_bi] * 7.0, wait=55, speed=1.6, label='Tongkang Tionghoa'),
+    make_route('Sungai Batang Serangan', DERMAGA_PC, 0.0, 'kapal_api', speed=3.2, label='Kapal api sungai'),
+    make_route('Sungai Mati (alur lama)', DERMAGA_LP, 0.0, 'perahu', stop_xy=DERMAGA_LP, dock=DERMAGA_LP - _nw * 7.0,
+               stack=BANK_LP + _nw * 6.0, wait=40, speed=1.7, label='Perahu di alur dekat Lapas'),
+    make_route('Terusan Istana (perkiraan)', (120, 384), -4.0, 'sampan', speed=1.1, free=True),
+    make_route('Sungai Mati (alur lama)', (330, 100), -6.0, 'sampan', speed=1.0, free=True),
+    make_route('Sungai Batang Serangan', (-500, 0), -14.0, 'sampan', speed=1.2, free=True),
+]
+# jalur lajur kanan/kiri untuk kapal yang berpapasan di Batang Serangan
+_bsn, _ = normals(ROUTES[1]['pts'])
+ROUTES[1]['pts'] = ROUTES[1]['pts'] + _bsn * 0.0
+_east = 1.0 if np.dot(normals(river_named('Sungai Batang Serangan')['pts'])[0][_bi], _ne) > 0 else -1.0
+for k, lane in ((1, _east * 10.0), (2, -_east * 9.0)):
+    rr = ROUTES[k]
+    base = river_named('Sungai Batang Serangan')
+    Q = rr['pts']
+    nq, _ = normals(Q)
+    rr['pts'] = Q + nq * lane
+for k, lane in ((3, (1.0 if np.dot(normals(river_named('Sungai Mati (alur lama)')['pts'])[0][_si], _nw) > 0 else -1.0) * 6.0),):
+    Q = ROUTES[k]['pts']
+    nq, _ = normals(Q)
+    ROUTES[k]['pts'] = Q + nq * lane
+for rr in ROUTES:  # titik henti dihitung ulang setelah pergeseran lajur
+    QS = arclen(rr['pts'])
+    for st_ in rr['stops']:
+        k = int(np.argmin(np.hypot(rr['pts'][:, 0] - st_['dock'][0], rr['pts'][:, 1] - st_['dock'][1])))
+        st_['s'] = round(float(QS[k]), 1)
+
+SHIPS = []  # kapal tambat (diam)
+for (nm, xy, off, kind, drot) in (
+        ('Terusan Istana (perkiraan)', to_world(DS, 52.0, 37.0), -_side * 4.0, 'tongkang', math.pi),
+        ('Terusan Istana (perkiraan)', to_world(DS, -32.0, 37.0), _side * 5.0, 'sampan', 0.2),
+        ('Sungai Batang Serangan', (-560, -150), 8.0, 'perahu', 0.0),
+        ('Sungai Mati (alur lama)', (600, 400), 0.0, 'tongkang', 0.0),
+        ('Sungai Mati (alur lama)', (60, -392), 4.0, 'sampan', 0.4)):
+    x, y, a = nearest_on(nm, xy[0], xy[1], off)
+    SHIPS.append(dict(kind=kind, x=x, y=y, rot=a + drot, label=None))
+for k, rr in enumerate(ROUTES):
+    Q = rr['pts']
+    a = math.atan2(Q[1][1] - Q[0][1], Q[1][0] - Q[0][0])
+    SHIPS.append(dict(kind=rr['kind'], x=float(Q[0][0]), y=float(Q[0][1]), rot=a, label=None, route=k))
+# singkirkan nipah di sekitar kapal, lintasan, dan dermaga
+SP = np.vstack([np.array([[s_['x'], s_['y']] for s_ in SHIPS] + [[jx, jy], list(DERMAGA_PC), list(DERMAGA_LP)])] +
+               [rr['pts'] for rr in ROUTES if rr['kind'] != 'sampan'])
 st = cKDTree(SP)
 d, _ = st.query(np.array([[q[0], q[1]] for q in INST['nipah']]))
-INST['nipah'] = [q for q, dd in zip(INST['nipah'], d) if dd > 26]
+INST['nipah'] = [q for q, dd in zip(INST['nipah'], d) if dd > 14]
 
 # ------------------------------------------------------------------ bangunan tambahan (tanpa halaman sendiri)
 EXTRAS = [
     dict(kind='gapura', x=152.0, y=258.0, h=101.0, name='Gapura Timur Istana'),
     dict(kind='keamanan', x=250.0, y=262.0, h=12.0, name='Gedung Keamanan Kesultanan'),
     dict(kind='rumah_darus', x=180.0, y=45.0, h=245.0, name='Rumah Keluarga Darus'),
+    dict(kind='tepekong', x=float(TEPEKONG[0]), y=float(TEPEKONG[1]), h=H_RIVER_PC, name='Tepekong Tua'),
+    dict(kind='dermaga', x=float(DERMAGA_PC[0]), y=float(DERMAGA_PC[1]), h=H_RIVER_PC, name='Dermaga Pecinan'),
+    dict(kind='dermaga_kecil', x=float(DERMAGA_LP[0]), y=float(DERMAGA_LP[1]), h=H_RIVER_LP, name=None),
 ]
+
+# ------------------------------------------------------------------ data kehidupan (untuk animasi di peramban)
+_core = [rr for rr in ROAD_RUNS if len(rr['pts']) >= 6 and np.hypot(*(np.mean(rr['pts'], 0) - np.array([0.0, 150.0]))) < 620]
+_core.sort(key=lambda rr: -len(rr['pts']))
+WALK = [rr['pts'][::3] for rr in _core[:140]]
+LAWN = [to_world('masjid-azizi', lx, ly) for (lx, ly) in ((-43, -76), (13, -76), (13, -40), (-43, -40))]
+MARKET = []
+for ri, rk in enumerate(RUKO):
+    for t in (-5.0, 5.0):
+        if hkey(ri, 'm%d' % t) < 0.6:
+            x = rk['x'] + rk['along'][0] * t + rk['front'][0] * 2.2
+            y = rk['y'] + rk['along'][1] * t + rk['front'][1] * 2.2
+            MARKET.append((x, y, math.atan2(-rk['front'][1], -rk['front'][0])))
+for t in (-20, -12, -4, 4, 12, 20):
+    x, y = to_world('komplek-pertokoan', t, -4.0)
+    MARKET.append((x, y, theta(PLACE['komplek-pertokoan'][2]) + math.pi / 2))
+SULTAN = [to_world(DS, lx, ly) for (lx, ly) in ((-6, -27), (-6, -62), (6, -62), (6, -27))]
+CARTS = []
+for r in ROADS:
+    if r['name'] == 'Jalan Raya Lintas Sumatera' and len(r['pts']) > 40:
+        P = r['pts']
+        m = (P[:, 0] > BX0 + 40) & (P[:, 0] < BX1 - 40) & (P[:, 1] > BY0 + 40) & (P[:, 1] < BY1 - 40)
+        if m.sum() > 40:
+            CARTS.append(P[m][::2])
 
 # ------------------------------------------------------------------ simpan
 from scipy.interpolate import LinearNDInterpolator
@@ -634,7 +799,8 @@ for hh, zz in zip(HOUSES, hz):
 
 DATA = dict(PLACE=PLACE, RIVERS=[dict(name=r['name'], pts=r['pts'], half=r['half'], kind=r['kind']) for r in RIVERS],
             TP=TP, TZ=TZ, TF=F, TCOL=TCOL, ROAD_RUNS=ROAD_RUNS, BRIDGES=BRIDGES, HOUSES=HOUSES, INST=INST,
-            SHIPS=SHIPS, EXTRAS=EXTRAS, BOUNDS=(BX0, BX1, BY0, BY1), WATER_Z=WATER_Z)
+            SHIPS=SHIPS, EXTRAS=EXTRAS, BOUNDS=(BX0, BX1, BY0, BY1), WATER_Z=WATER_Z,
+            RUKO=RUKO, ROUTES=ROUTES, WALK=WALK, LAWN=LAWN, MARKET=MARKET, SULTAN=SULTAN, CARTS=CARTS, PL_MID=PL_MID)
 if __name__ == '__main__':
     pickle.dump(DATA, open(OUT + '/env_data.pkl', 'wb'))
     print('terrain verts', len(TP), 'tris', len(F))

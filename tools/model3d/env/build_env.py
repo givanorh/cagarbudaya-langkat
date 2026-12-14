@@ -10,6 +10,7 @@ import bpy
 import lib
 from lib import G, Kit, PI, balustrade_line, lattice_x, finial
 import assets_b as B
+import assets_c as CC
 
 OUT = '/home/claude/web3d/out'
 D = pickle.load(open(OUT + '/env_data.pkl', 'rb'))
@@ -211,7 +212,8 @@ def build_base():
     for e in D['EXTRAS']:
         P0 = G['new_root']('X_' + e['kind'], C, (e['x'], e['y'], float(max(zat([[e['x'], e['y']]])[0], 0.0))), E.theta(e['h']))
         KK = Kit('X_' + e['kind'])
-        {'gapura': gapura, 'keamanan': keamanan, 'rumah_darus': rumah_darus}[e['kind']](KK)
+        {'gapura': gapura, 'keamanan': keamanan, 'rumah_darus': rumah_darus, 'tepekong': tepekong_x,
+         'dermaga': lambda K: dermaga(K, 15.0, 5.0, True), 'dermaga_kecil': lambda K: dermaga(K, 8.0, 3.0, False)}[e['kind']](KK)
         KK.emit(C, P0)
     return root
 
@@ -257,6 +259,29 @@ def keamanan(K):
     K['zinc'].hip(X0 - 0.2, Y0 - 2.8, X1 + 0.2, Y1, 4.2, 2.6, 0.8)
     K['green_paint'].box(-0.15, Y0 - 9.0, 0, 0.15, Y0 - 8.7, 8.0)
     K['red_lacq'].box(0.15, Y0 - 8.9, 6.8, 1.6, Y0 - 8.8, 7.8)
+
+
+def tepekong_x(K):
+    B.tepekong(K, 0.0, 2.4)
+    for k in range(4):
+        K['red_lacq'].cyl(-4.5 + 3 * k, -1.2, 3.0, 3.6, 0.28, 0.28, 10)  # lampion
+
+
+def dermaga(K, L, W, cargo):
+    K['floor'].box(-W / 2, -L, 0.05, W / 2, 1.5, 0.3)
+    for y in range(0, int(L) + 1, 2):
+        for x in (-W / 2 + 0.2, W / 2 - 0.2):
+            K['wood_dark'].cyl(x, -y, -3.0, 0.25, 0.14, 0.13, 6)
+    for (x, y) in ((-W / 2 + 0.3, -L + 0.3), (W / 2 - 0.3, -L + 0.3), (-W / 2 + 0.3, -L / 2), (W / 2 - 0.3, -L / 2)):
+        K['black_paint'].cyl(x, y, 0.3, 0.8, 0.13, 0.11, 8)
+    if cargo:
+        for j in range(8):
+            K['sack'].sphere(-1.2 + (j % 4) * 0.62, -2.0 - (j // 4) * 0.62, 0.62, 0.32, 8)
+        K['crate'].box(1.0, -4.5, 0.3, 2.0, -3.5, 1.2)
+        K['crate'].box(1.1, -4.4, 1.2, 1.9, -3.6, 1.9)
+        K['zinc'].add([(-W / 2 - 0.5, 1.5, 3.2), (W / 2 + 0.5, 1.5, 3.2), (W / 2 + 0.5, -4.0, 2.6), (-W / 2 - 0.5, -4.0, 2.6)], [(0, 1, 2, 3)])
+        for (x, y) in ((-W / 2, 1.2), (W / 2, 1.2), (-W / 2, -3.8), (W / 2, -3.8)):
+            K['wood_dark'].box(x - 0.1, y - 0.1, 0.3, x + 0.1, y + 0.1, 3.1)
 
 
 def rumah_darus(K):
@@ -346,6 +371,11 @@ PROTO_HOUSES = {
     'kedai_atap': lambda K: kedai(K, 'thatch', 'wood_nat'),
     'kedai_seng': lambda K: kedai(K, 'zinc', 'wood_cream'),
 }
+def ruko_block(K, i0):
+    CC.ruko_row(K, -9.2, 4, 4.6, i0, 2.2, 16.0)
+
+
+PROTO_HOUSES.update({'ruko_a': lambda K: ruko_block(K, 0), 'ruko_b': lambda K: ruko_block(K, 3), 'ruko_c': lambda K: ruko_block(K, 6)})
 PROTO_LEN = {'panggung_atap': 9.0, 'panggung_atap_b': 9.5, 'panggung_seng': 9.5, 'panggung_seng_b': 10.0, 'panggung_besar': 13.0,
              'limas_kecil': 7.0, 'pondok': 5.5, 'kedai_atap': 12.0, 'kedai_seng': 12.0}
 
@@ -467,10 +497,17 @@ def write_json():
         s = float(np.clip(hh['L'] / PROTO_LEN[hh['proto']], 0.8, 1.25))
         inst.setdefault(hh['proto'], [])
         inst[hh['proto']] += [round(hh['x'], 2), round(hh['y'], 2), round(hh['z'], 2), round(E.theta(hh['h']), 3), round(s, 2)]
+    for rk in D['RUKO']:
+        z = float(max(zat([[rk['x'], rk['y']]])[0], -0.03))
+        inst.setdefault(rk['proto'], [])
+        inst[rk['proto']] += [round(rk['x'], 2), round(rk['y'], 2), round(z, 2), round(E.theta(rk['h']), 3), 1.0]
     sites = {}
     for slug, (x, y, h) in E.PLACE.items():
         z = float(max(zat([[x, y]])[0], -0.03))
         sites[slug] = dict(x=x, y=y, z=round(z, 2), rot=round(E.theta(h), 4), heading=h)
+        if slug in E.NOPLACE:
+            mx, my = D['PL_MID']
+            sites[slug].update(noplace=True, x=round(float(mx), 1), y=round(float(my), 1), z=0.0)
     labels = []
     for r in D['RIVERS']:
         P = np.asarray(r['pts'])
@@ -479,10 +516,8 @@ def write_json():
             p = P[len(P) // 2]
         labels.append(dict(text=r['name'], x=round(float(p[0]), 1), y=round(float(p[1]), 1), z=1.5, kind='air'))
     for e in D['EXTRAS']:
-        labels.append(dict(text=e['name'], x=e['x'], y=e['y'], z=7.0, kind='bangunan'))
-    for s in D['SHIPS']:
-        if s.get('label'):
-            labels.append(dict(text=s['label'], x=round(s['x'], 1), y=round(s['y'], 1), z=8.0, kind='kapal'))
+        if e.get('name'):
+            labels.append(dict(text=e['name'], x=round(e['x'], 1), y=round(e['y'], 1), z=7.0, kind='bangunan'))
     labels.append(dict(text='Lapas Kelas II Tanjung Pura (lokasi kini)', x=287, y=-62, z=3.0, kind='rujukan'))
     mini = dict(rivers=[], roads=[])
     for r in D['RIVERS']:
@@ -492,7 +527,21 @@ def write_json():
         if rr['hw'] in ('trunk', 'primary', 'secondary', 'tertiary') and len(rr['pts']) > 3:
             P = np.asarray(rr['pts'])[::4]
             mini['roads'].append([round(float(v)) for q in P for v in q])
-    J = dict(version=1, mini=mini, origin=dict(lat=3.8925, lon=98.4245, note='x timur, y utara (meter)'), water_z=WZ,
+    def flat(P):
+        return [round(float(v), 1) for q in P for v in q]
+    routes = []
+    for k, rr in enumerate(D['ROUTES']):
+        ship = [i for i, s_ in enumerate(D['SHIPS']) if s_.get('route') == k][0]
+        routes.append(dict(node='Kapal_%02d' % ship, kind=rr['kind'], speed=rr['speed'], label=rr['label'], pts=flat(rr['pts']),
+                           stops=rr['stops']))
+    def zpts(P):
+        P = np.asarray(P, float)
+        z = zat(P)
+        return [round(float(v), 2) for q, zz in zip(P, z) for v in (q[0], q[1], max(float(zz), -0.03))]
+    life = dict(walk=[zpts(w) for w in D['WALK']], lawn=flat(D['LAWN']),
+                market=[[round(float(m[0]), 1), round(float(m[1]), 1), round(float(m[2]), 3)] for m in D['MARKET']],
+                sultan=zpts(D['SULTAN']), carts=[zpts(c) for c in D['CARTS']])
+    J = dict(version=2, mini=mini, routes=routes, life=life, origin=dict(lat=3.8925, lon=98.4245, note='x timur, y utara (meter)'), water_z=WZ,
              bounds=D['BOUNDS'], sites=sites, instances=inst, labels=labels,
              hide_in_kawasan={'komplek-pertokoan-lama': ['M_water', 'M_asphalt'], 'komplek-pertokoan': ['M_asphalt'],
                               'situs-istana-darussalam': []})

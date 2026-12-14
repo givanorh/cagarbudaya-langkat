@@ -67,3 +67,24 @@
   .mini,.mini:not([hidden]){display:none}
 }
 @media(max-width:900px){.side .foot{display:none}.side.collapsed .list{display:none}.side{max-height:40dvh}.hint{max-width:calc(100% - 80px);left:12px;transform:none;top:12px}}
+
+.brand h1 a{text-decoration:none;color:inherit}
+.back3d{position:absolute;top:12px;left:12px;z-index:6;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 8px;border-radius:99px;background:var(--pan);color:var(--ink);text-decoration:none;font-weight:500;font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.back3d:hover{background:var(--soft)}
+.compass{position:absolute;right:12px;bottom:232px;z-index:5;width:64px;height:64px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--pan);box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer}
+.compass svg{width:100%;height:100%;display:block}
+.compass .rose{transition:none}
+.compass .c-ring{fill:none;stroke:var(--line);stroke-width:2}
+.compass .c-n{fill:var(--acc)}
+.compass .c-s{fill:var(--mute)}
+.compass .c-ew{fill:var(--line)}
+.compass .c-lbl{font:700 13px 'Schibsted Grotesk',system-ui,sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:middle}
+.compass .c-lbl.n{fill:var(--acc)}
+.mini[hidden]~.compass,.compass.solo{bottom:12px}
+.info .life{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px}
+.info .life .lh{font-size:14px;font-weight:500;margin:0}
+.info .life .acts button{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--pan);color:var(--ink);font-size:13px;cursor:pointer;text-align:left}
+.info .life .acts button:hover{background:var(--soft)}
+.lbl.tokoh{pointer-events:auto;padding:3px 8px;border-radius:99px;background:#f0c419;color:#2a2210;font-weight:700;font-size:12px;border:0;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.lbl.kapal{pointer-events:auto;cursor:pointer;background:none;border:0;padding:0;min-height:0}
+@media(max-width:900px){.compass{bottom:auto;top:62px;right:auto;left:12px;width:52px;height:52px}.back3d span{display:none}.back3d{padding:0 10px}}

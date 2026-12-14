@@ -4,7 +4,7 @@ set -e
 in="$1"; out="$2"; tmp=$(mktemp -d)
 gltf-transform weld "$in" "$tmp/a.gltf" >/dev/null 2>&1
 gltf-transform dedup "$tmp/a.gltf" "$tmp/b.gltf" >/dev/null 2>&1
-gltf-transform instance "$tmp/b.gltf" "$tmp/c.gltf" --min 3 >/dev/null 2>&1 || cp "$tmp/b.gltf" "$tmp/c.gltf"
+if [ -n "$NOINST" ]; then cp "$tmp/b.gltf" "$tmp/c.gltf"; else gltf-transform instance "$tmp/b.gltf" "$tmp/c.gltf" --min 3 >/dev/null 2>&1 || cp "$tmp/b.gltf" "$tmp/c.gltf"; fi
 gltf-transform quantize "$tmp/c.gltf" "$tmp/d.gltf" --quantize-position 14 --quantize-normal 8 --quantize-texcoord 12 >/dev/null 2>&1
 gltf-transform prune "$tmp/d.gltf" "$tmp/e.gltf" >/dev/null 2>&1
 # tulis keluaran: .gltf + .bin dengan nama dasar keluaran; gambar menunjuk ke tex/ bersama

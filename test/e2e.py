@@ -39,7 +39,7 @@ async def main():
         p3 = await ctx.new_page(); e3 = []
         p3.on('pageerror', lambda e: e3.append(str(e)))
         await p3.goto(BASE + '/3d#masjid-azizi'); await p3.wait_for_selector('.card3', timeout=8000)
-        check('3d: daftar memuat kawasan dan 13 model', await p3.locator('.card3').count() == 14)
+        check('3d: daftar memuat kawasan dan 14 model', await p3.locator('.card3').count() == 15)
         await p3.wait_for_function("document.querySelector('#info h2') && document.querySelector('#info h2').textContent === 'Masjid Azizi'", timeout=20000)
         check('3d: keterangan model tampil', 'Cagar Budaya' in await p3.inner_text('#info'))
         check('3d: tanpa galat halaman', not e3)

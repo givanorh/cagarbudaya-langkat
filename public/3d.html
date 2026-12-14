@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Model 3D Kawasan Kesultanan Langkat, Tanjung Pura</title>
+<title>Langkat Era Sultan Abdul Aziz 1893–1927: Model 3D Tanjung Pura</title>
 <meta name="description" content="Model 3D yang dapat diputar dan diperbesar: Istana Darussalam, Istana Darul Aman, Masjid Azizi, makam kesultanan, Jam'iyah Mahmudiyah, kolam pemandian, museum, pertokoan, dan suasana kawasan Tanjung Pura sekitar 1920-an.">
 <meta property="og:title" content="Model 3D Kawasan Kesultanan Langkat">
 <meta property="og:description" content="Rekonstruksi 3D cagar budaya Tanjung Pura dan suasana kawasan sekitar 1920-an.">
@@ -23,11 +23,15 @@
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10H3z"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></symbol>
 </svg>
 <div class="app">
   <header class="top">
-    <div class="brand"><h1>Model 3D Tanjung Pura</h1><small>Rekonstruksi cagar budaya Kesultanan Langkat dan kawasannya sekitar 1920-an</small></div>
+    <div class="brand"><h1><a href="/3d#kawasan">Langkat Era Sultan Abdul Aziz 1893–1927</a></h1><small>Model 3D cagar budaya Tanjung Pura dan suasana kawasannya</small></div>
     <a class="toplink" href="/"><svg class="icon"><use href="#i-map"/></svg><span>Peta</span></a>
     <button class="ib" id="theme" aria-label="Ganti mode gelap atau terang"><svg class="icon"><use href="#i-moon"/></svg></button>
   </header>
@@ -42,11 +46,21 @@
       <div class="labels" id="labels" hidden></div>
       <div class="tools" role="toolbar" aria-label="Kontrol tampilan">
         <button class="ib" id="t-spin" aria-pressed="false" title="Putar otomatis" aria-label="Putar otomatis"><svg class="icon"><use href="#i-spin"/></svg></button>
-        <button class="ib" id="t-home" title="Kembali ke pandangan awal" aria-label="Kembali ke pandangan awal"><svg class="icon"><use href="#i-home"/></svg></button>
+        <button class="ib" id="t-home" title="Beranda 3D: pandangan awal kawasan" aria-label="Beranda 3D: pandangan awal kawasan"><svg class="icon"><use href="#i-home"/></svg></button>
+        <button class="ib" id="t-reset" title="Atur ulang pandangan model ini" aria-label="Atur ulang pandangan model ini"><svg class="icon"><use href="#i-reset"/></svg></button>
+        <button class="ib" id="t-play" aria-pressed="true" title="Jeda gerak kapal dan warga" aria-label="Jeda gerak kapal dan warga" hidden><svg class="icon"><use href="#i-pause"/></svg></button>
         <button class="ib" id="t-label" aria-pressed="true" title="Tampilkan nama tempat" aria-label="Tampilkan nama tempat" hidden><svg class="icon"><use href="#i-tag"/></svg></button>
         <label class="vh" for="t-quality">Tingkat detail</label>
         <select id="t-quality" title="Tingkat detail kawasan"><option value="penuh">Detail penuh</option><option value="ringan">Detail ringan</option></select>
       </div>
+      <a class="back3d" id="back3d" href="#kawasan" hidden><svg class="icon"><use href="#i-back"/></svg><span>Langkat Era Sultan Abdul Aziz</span></a>
+      <button class="compass" id="compass" type="button" title="Arah mata angin. Klik untuk menghadap utara." aria-label="Arah mata angin. Klik untuk menghadap utara.">
+        <svg viewBox="-50 -50 100 100" aria-hidden="true"><g class="rose">
+          <circle r="46" class="c-ring"/><path d="M0 -40 L7 0 L0 6 L-7 0 Z" class="c-n"/><path d="M0 40 L7 0 L0 -6 L-7 0 Z" class="c-s"/>
+          <path d="M-40 0 L0 -5 L0 5 Z M40 0 L0 -5 L0 5 Z" class="c-ew"/>
+          <text y="-28" class="c-lbl n">U</text><text x="29" y="4" class="c-lbl">T</text><text y="36" class="c-lbl">S</text><text x="-29" y="4" class="c-lbl">B</text>
+        </g></svg>
+      </button>
       <section class="info" id="info" aria-live="polite"><h2>Memuat…</h2></section>
       <div class="mini" id="mini" hidden></div>
       <div class="load" id="load" hidden role="status"><div class="bar"><i></i></div><span>Memuat model</span></div>
