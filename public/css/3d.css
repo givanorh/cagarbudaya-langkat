@@ -64,6 +64,6 @@
   .body{grid-template-columns:minmax(0,1fr)}
   .side{max-height:34dvh}
   .info{bottom:8px;left:8px;width:calc(100% - 16px);max-height:44%}
-  .mini{display:none}
+  .mini,.mini:not([hidden]){display:none}
 }
-@media(max-width:900px) and (min-height:700px){.mini:not([hidden]){display:block;top:auto;bottom:auto;top:12px;left:12px;right:auto}.mini svg{width:150px}}
+@media(max-width:900px){.side .foot{display:none}.side.collapsed .list{display:none}.side{max-height:40dvh}.hint{max-width:calc(100% - 80px);left:12px;transform:none;top:12px}}

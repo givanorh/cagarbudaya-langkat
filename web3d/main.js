@@ -9,10 +9,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lite = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+const narrow = matchMedia('(max-width: 900px)').matches;
+const touch = matchMedia('(pointer: coarse)').matches;
 
 const st = {
   cat: null, env: null, mode: null, slug: null, sel: null,
-  quality: lite ? 'ringan' : 'penuh', labels: true, spin: false,
+  quality: lite ? 'ringan' : 'penuh', labels: true, spin: false, infoMin: narrow,
   assets: new Map(), kawasan: null, studio: null, fly: null, busy: 0,
 };
 
@@ -316,7 +318,7 @@ function updateLabels() {
     _v.copy(L.pos).project(camera);
     const d = camera.position.distanceTo(L.pos);
     const far = L.cls === 'site' ? 2600 : (L.cls === 'air' ? 1800 : 700);
-    const ok = _v.z < 1 && _v.x > -1.05 && _v.x < 1.05 && _v.y > -1.05 && _v.y < 1.1 && d < far;
+    const ok = _v.z < 1 && _v.x > -1 && _v.x < 1 && _v.y > -1 && _v.y < 0.96 && d < far;
     if (!ok) { L.show = false; continue; }
     L.sx = (_v.x + 1) / 2 * w; L.sy = (1 - _v.y) / 2 * h; L.d = d;
     const sel = !!(L.el.dataset.slug && L.el.dataset.slug === st.sel);
@@ -621,6 +623,8 @@ function frame(now) {
     return;
   }
   buildList();
+  if (narrow) { $('#side').classList.add('collapsed'); $('#sidetoggle').setAttribute('aria-expanded', 'false'); }
+  if (touch) $('#hint').textContent = 'Geser satu jari untuk memutar, cubit untuk memperbesar, geser dua jari untuk menggeser.';
   hint(true);
   requestAnimationFrame(frame);
   route();
