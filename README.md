@@ -68,3 +68,17 @@ Batas kecamatan dan kabupaten: OpenStreetMap (ODbL), relasi 8483352 dan 23 relas
 ## Model 3D (`/3d`)
 
 Halaman `/3d` menampilkan model 3D cagar budaya Tanjung Pura yang dapat diputar dan diperbesar, satu per satu atau dalam tampilan kawasan sekitar 1920-an. Penampil ditulis di `web3d/main.js` (three.js) dan dibundel ke `public/js/3d.js` dengan `npm run build:3d` agar patuh CSP. Berkas model ada di `public/model3d/` (glTF terkuantisasi dengan tekstur bersama di `tex/`). Daftar dan teks keterangan ada di `public/model3d/aset.json`; penempatan di kawasan ada di `public/model3d/env.json`. Skrip pembuat model ada di `tools/model3d/`.
+
+### Potret 3D Sultan Abdul Aziz
+
+Buka [galeri Sultan Abdul Aziz](https://cagarbudaya.zivdec.io/3d#sultan-abdul-aziz) di situs atau unduh [model GLB](public/model3d/sultan-abdul-aziz.glb). Galeri menampilkan pose berdiri. Model ini tidak ditempatkan di peta kawasan.
+
+<img src="tools/model3d/sultan-abdul-aziz.jpg" width="300" alt="Pratinjau model dari penutup kepala hingga sepatu">
+
+Dua foto menjadi acuan. Tekstur wajah dibuat dengan bantuan AI. Seragam biru mengikuti potret berwarna, sementara celana dan sarung tangan mengikuti foto hitam putih. Proporsi tubuh, punggung, dan sepatu merupakan interpretasi artistik.
+
+#### Menggunakan klip berjalan
+
+Berkas GLB menyertakan tekstur, kerangka 21 tulang dan klip `Walk` berdurasi 1,2 detik. Model menghadap +Z dengan sumbu atas +Y dan telapak sepatu pada Y = 0. Tinggi model termasuk penutup kepala sekitar 1,77 m.
+
+Klip berulang di tempat. Untuk menggerakkan tokoh di sepanjang jalur, gunakan `THREE.AnimationMixer` pada `gltf.scene`, mainkan `gltf.animations.find(clip => clip.name === 'Walk')`, lalu panggil `mixer.update(dt)` setiap bingkai dengan `dt` dalam detik. Gerakkan grup induk ke depan sekitar 0,8 m/detik pada kecepatan klip normal. Sesuaikan perpindahan dengan skala model dan kecepatan putar klip.

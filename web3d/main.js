@@ -103,6 +103,11 @@ function fixMaterials(root) {
 
 // ------------------------------------------------------------------ pemuat
 const loader = new GLTFLoader();
+// Tekstur dalam GLB memakai URL blob. Muat lewat img sesuai CSP situs.
+loader.register(parser => {
+  if (parser.json.images?.some(image => image.bufferView !== undefined)) parser.textureLoader = texLoader;
+  return { name: 'TeksturTertanam' };
+});
 const loadEl = $('#load');
 const ld = { total: 0, done: 0 };
 function ldUpdate() {
@@ -160,7 +165,7 @@ function makeStudioGround(obj, r) {
   }
   const ground = new THREE.Mesh(new THREE.ShapeGeometry(shape, 48), groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.06;
+  ground.position.y = r < 4 ? -0.001 : -0.06;
   ground.receiveShadow = true;
   g.add(ground);
   studio.add(g);
@@ -188,17 +193,17 @@ async function showAsset(slug) {
   studio.add(studioObj);
   const box = new THREE.Box3().setFromObject(studioObj);
   const sph = box.getBoundingSphere(new THREE.Sphere());
-  const r = Math.max(sph.radius, 4);
+  const r = a.potret ? sph.radius : Math.max(sph.radius, 4);
   makeStudioGround(studioObj, r);
   scene.fog = new THREE.Fog(HORIZON, r * 3, r * 10);
-  const center = new THREE.Vector3(sph.center.x, Math.max(sph.center.y * 0.7, 1), sph.center.z);
+  const center = a.potret ? sph.center.clone() : new THREE.Vector3(sph.center.x, Math.max(sph.center.y * 0.7, 1), sph.center.z);
   aimSun(center, r * 1.15);
   controls.minDistance = r * 0.25;
   controls.maxDistance = r * 4.5;
   controls.maxPolarAngle = Math.PI / 2 - 0.04;
   controls.screenSpacePanning = true;
-  const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.78;
-  const dir = new THREE.Vector3(0.55, 0.42, 1).normalize();
+  const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (a.potret ? 1.07 : 0.78);
+  const dir = (a.potret ? new THREE.Vector3(-0.18, 0.06, 1) : new THREE.Vector3(0.55, 0.42, 1)).normalize();
   flyTo(center, center.clone().addScaledVector(dir, dist), true);
   st.home = { target: center.clone(), pos: center.clone().addScaledVector(dir, dist) };
   setSpin(!reduced && st.spinPref !== false);
@@ -488,7 +493,7 @@ function renderInfo(a, fromKawasan) {
   const status = a.jenis === 'CB' ? '<span class="badge CB">Cagar Budaya</span>' : a.jenis === 'ODCB' ? '<span class="badge ODCB">ODCB</span>' : `<span class="badge muted">${esc(a.jenis)}</span>`;
   let acts = '';
   if (fromKawasan) acts += `<a class="pri" href="#${esc(a.slug)}">Buka model ini</a>`;
-  else if (a.slug !== 'kawasan' && st.cat.aset.some(x => x.slug === a.slug) && a.slug !== 'kapal-dagang') acts += `<a href="#kawasan/${esc(a.slug)}">Lihat di kawasan</a>`;
+  else if (a.slug !== 'kawasan' && st.cat.aset.some(x => x.slug === a.slug) && a.slug !== 'kapal-dagang' && !a.potret) acts += `<a href="#kawasan/${esc(a.slug)}">Lihat di kawasan</a>`;
   if (a.peta) acts += `<a href="/#${esc(a.slug)}">Buka di peta</a>`;
   $('#info').innerHTML = `<h2>${esc(a.nama)}</h2><p class="meta">${status} <span>${esc(a.masa)}</span></p>` +
     `<p>${esc(a.ringkasan)}</p>` +
@@ -600,7 +605,7 @@ function frame(now) {
   resize();
   stepFly(now);
   controls.update(dt);
-  const dn = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.008, 0.3, 6);
+  const dn = controls.minDistance < 1 ? 0.02 : THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.008, 0.3, 6);
   if (Math.abs(dn - camera.near) > 0.05) { camera.near = dn; camera.updateProjectionMatrix(); }
   if (st.mode === 'kawasan') {
     const t = controls.target;

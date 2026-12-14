@@ -151,6 +151,18 @@
    "rekonstruksi": "Jenis dan ukuran kapal mengikuti tipe kapal sungai Sumatra Timur awal abad ke-20, bukan kapal tertentu.",
    "file": "kapal-dagang.gltf",
    "ukuran": "Bidang model sekitar 60 x 52 m, tinggi 13 m"
+  },
+  {
+   "slug": "sultan-abdul-aziz",
+   "nama": "Sultan Abdul Aziz Abdul Jalil Rahmad Shah",
+   "jenis": "Potret 3D",
+   "masa": "Sultan Langkat, 1893–1927",
+   "peta": false,
+   "potret": true,
+   "ringkasan": "Sultan Abdul Aziz memerintah Kesultanan Langkat pada 1893–1927. Potret ini menampilkan beliau dalam seragam biru dengan sulaman emas, tanda pangkat berjumbai di bahu kiri, dan penutup kepala berhias daun.",
+   "rekonstruksi": "Dua foto menjadi acuan potret ini. Seragam biru mengikuti foto berwarna, sedangkan celana putih dan sarung tangan mengacu pada foto hitam putih. Tekstur wajah dibuat dengan bantuan AI. Proporsi tubuh, bagian belakang pakaian, dan sepatu merupakan perkiraan.",
+   "file": "sultan-abdul-aziz.glb",
+   "ukuran": "Tinggi model termasuk penutup kepala sekitar 1,77 m. Tinggi badan Sultan tidak diketahui dari kedua foto"
   }
  ]
 }
