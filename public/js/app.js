@@ -144,9 +144,17 @@
 
   // ---------- Laci detail (alamat #slug) ----------
   var drawer = document.getElementById('drawer'), dbody = document.getElementById('dbody');
+  var model3d = null;
+  function modelSlugs() {
+    if (!model3d) model3d = fetch('/model3d/aset.json').then(function (r) { return r.ok ? r.json() : { aset: [] }; })
+      .then(function (j) { return j.aset.filter(function (a) { return a.peta; }).map(function (a) { return a.slug; }); })
+      .catch(function () { return []; });
+    return model3d;
+  }
   async function openDetail(slug) {
     var o;
     try { o = await CB.api('/api/objek/' + encodeURIComponent(slug)); } catch (e) { CB.toast('Objek tidak ditemukan'); return closeDetail(); }
+    var m3 = (await modelSlugs()).indexOf(o.slug) >= 0;
     document.getElementById('dtitle').textContent = o.nama;
     var foto = o.foto || [];
     var gal = foto.length ? '<div class="gal" id="gal" tabindex="0" aria-label="Galeri foto">' + foto.map(function (f) {
@@ -157,7 +165,7 @@
     dbody.innerHTML = gal + '<div class="det">' +
       '<div><span class="badge ' + o.status + '">' + esc(CB.STATUS[o.status]) + '</span> <span class="muted">' + esc(o.kode) + '</span></div>' +
       (o.ringkasan ? '<p style="font-size:17px">' + esc(o.ringkasan) + '</p>' : '') +
-      '<div class="acts"><a class="pri" href="' + CB.gmaps(o) + '" target="_blank" rel="noopener">Buka di Google Maps</a><a href="' + CB.gdir(o) + '" target="_blank" rel="noopener">Rute ke lokasi</a><button id="share">Salin tautan</button></div>' +
+      '<div class="acts"><a class="pri" href="' + CB.gmaps(o) + '" target="_blank" rel="noopener">Buka di Google Maps</a><a href="' + CB.gdir(o) + '" target="_blank" rel="noopener">Rute ke lokasi</a>' + (m3 ? '<a href="/3d#' + encodeURIComponent(o.slug) + '">Lihat model 3D</a>' : '') + '<button id="share">Salin tautan</button></div>' +
       '<dl>' + row('Nama lain', esc(o.nama_lain)) + row('Kategori', esc(CB.KAT[o.kategori] || '')) + row('Peringkat', esc(o.peringkat ? o.peringkat.charAt(0).toUpperCase() + o.peringkat.slice(1) : '')) +
       row('Alamat', esc([o.alamat, o.desa, 'Kec. ' + o.kecamatan, 'Kabupaten Langkat'].filter(Boolean).join(', '))) +
       row('Koordinat', CB.coord(o) + ' <button class="copy" data-copy="' + CB.coord(o) + '">salin</button>' + (o.akurasi === 'perkiraan' ? ' <span class="muted">(perkiraan)</span>' : '')) +

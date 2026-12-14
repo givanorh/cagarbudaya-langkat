@@ -14,9 +14,11 @@
     "seed": "node --disable-warning=ExperimentalWarning src/cli.js seed",
     "vendor": "node scripts/copy-vendor.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
-    "backup": "node --disable-warning=ExperimentalWarning src/cli.js backup"
+    "backup": "node --disable-warning=ExperimentalWarning src/cli.js backup",
+    "build:3d": "esbuild web3d/main.js --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=public/js/3d.js"
   },
   "dependencies": {
+    "compression": "1.8",
     "express": "5.1.0",
     "fast-xml-parser": "5.2.5",
     "fflate": "0.8.2",
@@ -24,7 +26,9 @@
     "sharp": "0.34.4"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "leaflet": "1.9.4",
-    "leaflet.markercluster": "1.5.3"
+    "leaflet.markercluster": "1.5.3",
+    "three": "^0.181.2"
   }
 }

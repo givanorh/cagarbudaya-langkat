@@ -31,6 +31,8 @@ textarea{min-height:110px;resize:vertical}
 .brand h1{font-size:20px}
 .brand small{font-size:13px;color:var(--mute)}
 .top .search{max-width:320px}
+.toplink{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;background:var(--pan);white-space:nowrap}
+@media(max-width:720px){.toplink span{display:none}.toplink{width:44px;padding:0;justify-content:center}}
 @media(max-width:720px){.top .search{display:none}.brand h1{font-size:17px}}
 .body{display:grid;grid-template-columns:360px minmax(0,1fr);min-height:0}
 .side{background:var(--pan);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}

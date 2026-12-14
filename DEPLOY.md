@@ -150,6 +150,12 @@ cd /opt/cagarbudaya && git pull && docker compose up -d --build
 
 Data tersimpan di volume Docker `cagarbudaya_cagarbudaya-data` dan tidak hilang saat kontainer dibangun ulang.
 
+Setelah pembaruan yang menambah halaman model 3D, periksa:
+
+1. `https://cagarbudaya.zivdec.io/3d` menampilkan tampilan kawasan dan daftar 13 model.
+2. `curl -sI -H 'Accept-Encoding: gzip' https://cagarbudaya.zivdec.io/model3d/env-base.bin` memuat `content-encoding: gzip`. Bila nginx memotong header ini, tambahkan `gzip_proxied any;` pada blok server cagarbudaya saja.
+3. Laci detail Masjid Azizi di peta memuat tautan "Lihat model 3D".
+
 ## Cadangan data
 
 ```bash

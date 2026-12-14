@@ -64,3 +64,7 @@ Deploy: lihat [DEPLOY.md](DEPLOY.md).
 ## Sumber data dan lisensi
 
 Batas kecamatan dan kabupaten: OpenStreetMap (ODbL), relasi 8483352 dan 23 relasi kecamatan, disederhanakan ±20 m. Data awal Tanjung Pura berasal dari tesis Givano Ramadhan (Magister Perencanaan Kepariwisataan ITB). Koordinat objek bertanda perkiraan perlu diverifikasi di lapangan.
+
+## Model 3D (`/3d`)
+
+Halaman `/3d` menampilkan model 3D cagar budaya Tanjung Pura yang dapat diputar dan diperbesar, satu per satu atau dalam tampilan kawasan sekitar 1920-an. Penampil ditulis di `web3d/main.js` (three.js) dan dibundel ke `public/js/3d.js` dengan `npm run build:3d` agar patuh CSP. Berkas model ada di `public/model3d/` (glTF terkuantisasi dengan tekstur bersama di `tex/`). Daftar dan teks keterangan ada di `public/model3d/aset.json`; penempatan di kawasan ada di `public/model3d/env.json`. Skrip pembuat model ada di `tools/model3d/`.

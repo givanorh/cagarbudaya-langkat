@@ -1,5 +1,6 @@
 // Server HTTP: API objek, unggahan, ekspor/impor, berkas statis.
 import express from 'express';
+import compression from 'compression';
 import multer from 'multer';
 import sharp from 'sharp';
 import crypto from 'node:crypto';
@@ -29,6 +30,7 @@ app.use((req, res, next) => {
   });
   next();
 });
+app.use(compression({ filter: (req, res) => req.path.startsWith('/model3d/') || compression.filter(req, res) }));
 app.use(express.json({ limit: '200kb' }));
 app.use(session);
 
@@ -172,6 +174,7 @@ app.post('/api/impor', requireAdmin, upload.single('berkas'), (req, res) => {
 const uploadsStatic = express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true, index: false, fallthrough: false,
   setHeaders: (res, p) => { if (p.endsWith('.pdf')) res.set('Content-Disposition', 'inline'); else res.set('Content-Security-Policy', "default-src 'none'; sandbox"); } });
 app.use('/uploads', (req, res, next) => (/^\/(foto\/[a-f0-9]{24}(_t)?\.webp|sk\/[a-f0-9]{24}\.pdf)$/.test(req.path) ? uploadsStatic(req, res, next) : res.status(404).end()));
+app.use('/model3d', express.static(path.resolve('public/model3d'), { maxAge: '1d', index: false }));
 app.use(express.static(path.resolve('public'), { extensions: ['html'], maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache'); } }));
 
 // ---------- Galat ----------

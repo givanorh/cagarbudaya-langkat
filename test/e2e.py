@@ -25,6 +25,7 @@ async def main():
         await pg.screenshot(path=f'{OUT}/publik-popup.png')
         await pg.click('.pop [data-detail]'); await pg.wait_for_selector('#drawer.open')
         check('publik: laci detail + hash', '#masjid-azizi' in pg.url and 'Deskripsi' in await pg.inner_text('#dbody'))
+        check('publik: tautan model 3D di laci detail', await pg.locator('#dbody a[href="/3d#masjid-azizi"]').count() == 1)
         await pg.screenshot(path=f'{OUT}/publik-detail.png')
         await pg.click('#dclose')
         await pg.click('#theme'); await pg.wait_for_timeout(300)
@@ -34,6 +35,15 @@ async def main():
         check('publik: pencarian menyaring', await pg.locator('.card').count() == 1)
         await pg.fill('#q2', '')
         await pg.click('#theme')
+        # --- model 3D ---
+        p3 = await ctx.new_page(); e3 = []
+        p3.on('pageerror', lambda e: e3.append(str(e)))
+        await p3.goto(BASE + '/3d#masjid-azizi'); await p3.wait_for_selector('.card3', timeout=8000)
+        check('3d: daftar memuat kawasan dan 13 model', await p3.locator('.card3').count() == 14)
+        await p3.wait_for_function("document.querySelector('#info h2') && document.querySelector('#info h2').textContent === 'Masjid Azizi'", timeout=20000)
+        check('3d: keterangan model tampil', 'Cagar Budaya' in await p3.inner_text('#info'))
+        check('3d: tanpa galat halaman', not e3)
+        await p3.close()
         # --- admin ---
         await pg.goto(BASE + '/admin'); await pg.wait_for_selector('#flogin:visible')
         await pg.fill('[name=password]', 'salah-sandi'); await pg.click('#flogin button[type=submit]'); await pg.wait_for_timeout(300)

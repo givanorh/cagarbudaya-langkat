@@ -137,3 +137,26 @@ for (const [s, lat, lon] of KASUS) {
   });
 }
 test('parseLokasi: teks tanpa koordinat -> null', () => { assert.equal(parseLokasi('Masjid Azizi Tanjung Pura'), null); assert.equal(parseLokasi('https://example.com/abc'), null); });
+
+test('halaman model 3D dan berkas model tersaji (dengan kompresi untuk .bin)', async () => {
+  const p = await fetch(base + '/3d');
+  assert.equal(p.status, 200);
+  const html = await p.text();
+  assert.match(html, /<canvas id="cv"/);
+  assert.match(html, /src="\/js\/3d\.js"/);
+  assert.doesNotMatch(html, /<script>(?!<)/, 'tanpa skrip sebaris (CSP)');
+  const cat = await (await fetch(base + '/model3d/aset.json')).json();
+  assert.ok(cat.kawasan && cat.aset.length >= 12);
+  for (const a of cat.aset) {
+    const g = await fetch(base + '/model3d/' + a.file);
+    assert.equal(g.status, 200, a.file);
+    const j = await g.json();
+    for (const b of j.buffers || []) assert.equal((await fetch(base + '/model3d/' + b.uri, { method: 'HEAD' })).status, 200, b.uri);
+    for (const im of j.images || []) assert.equal((await fetch(base + '/model3d/' + im.uri, { method: 'HEAD' })).status, 200, im.uri);
+  }
+  const env = await (await fetch(base + '/model3d/env.json')).json();
+  for (const a of cat.aset) if (a.slug !== 'kapal-dagang') assert.ok(env.sites[a.slug], 'penempatan ' + a.slug);
+  const bin = await fetch(base + '/model3d/env-base.bin', { headers: { 'accept-encoding': 'gzip' } });
+  assert.equal(bin.headers.get('content-encoding'), 'gzip');
+  assert.equal((await fetch(base + '/model3d/tidak-ada.bin')).status, 404);
+});
