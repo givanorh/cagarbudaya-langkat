@@ -68,14 +68,30 @@
   state.all = (await CB.api('/api/objek')).filter(function (o) { return o.lat != null && o.terbit; });
   state.all.forEach(function (o) { state.byId[o.slug] = o; });
 
-  var cluster = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45, spiderfyOnMaxZoom: true, disableClusteringAtZoom: 17 });
+  // removeOutsideVisibleBounds: false. Pada ponsel, Leaflet.markercluster melepas penanda yang keluar dari batas layar
+  // setiap kali peta bergeser. Geser otomatis untuk memuat popup dapat mendorong penanda keluar layar sehingga popup
+  // langsung tertutup kembali. Jumlah objek kecil, jadi semua penanda tetap dipasang.
+  var cluster = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45, spiderfyOnMaxZoom: true, disableClusteringAtZoom: 17, removeOutsideVisibleBounds: false });
   map.addLayer(cluster);
   state.all.forEach(function (o) {
     var icon = L.divIcon({ className: '', html: '<div class="pin ' + o.status + (o.akurasi === 'perkiraan' ? ' perkiraan' : '') + '"></div>', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -10] });
     var m = L.marker([o.lat, o.lon], { icon: icon, title: o.nama, alt: o.nama, keyboard: true });
-    m.bindPopup(function () { return popupHtml(o); }, { maxWidth: 300, minWidth: 300, autoPanPadding: [40, 40] });
+    m.bindPopup(function () { return popupHtml(o); }, { maxWidth: 300, minWidth: 220, autoPanPaddingTopLeft: [12, 12], autoPanPaddingBottomRight: [60, 84] });
     m.on('popupopen', function () { state.sel = o.slug; markList(); });
     state.markers[o.slug] = m;
+  });
+
+  // Setelah popup ditutup, peta kembali ke posisi sebelum digeser otomatis untuk memuat popup.
+  var panBack = null, nPopup = 0;
+  map.on('autopanstart', function () { if (!panBack) panBack = map.getCenter(); });
+  map.on('dragstart zoomstart', function () { panBack = null; });
+  map.on('popupopen', function () { nPopup++; });
+  map.on('popupclose', function () {
+    nPopup = Math.max(0, nPopup - 1);
+    setTimeout(function () {
+      if (!panBack || nPopup > 0) return;
+      var c = panBack; panBack = null; map.panTo(c, { animate: true });
+    }, 30);
   });
 
   function popupHtml(o) {
@@ -112,6 +128,8 @@
     cluster.addLayers(v.map(function (o) { return state.markers[o.slug]; }));
     var nCB = v.filter(function (o) { return o.status === 'CB'; }).length;
     document.getElementById('count').textContent = nCB + ' cagar budaya · ' + (v.length - nCB) + ' ODCB' + (v.length !== state.all.length ? ' (tersaring)' : '');
+    document.getElementById('nList').textContent = v.length;
+    document.getElementById('fdot').hidden = !(state.q || state.kec || state.kat || !state.st.CB || !state.st.ODCB);
     listEl.innerHTML = v.length ? v.map(function (o) {
       return '<button class="card" role="listitem" data-slug="' + esc(o.slug) + '" aria-current="' + (state.sel === o.slug) + '">' +
         '<span class="ph" ' + (o.thumb ? 'style="background-image:url(\'' + encodeURI(o.thumb) + '\')"' : '') + '>' + (o.thumb ? '' : '–') + '</span>' +
@@ -122,8 +140,8 @@
   function markList() { listEl.querySelectorAll('.card').forEach(function (c) { c.setAttribute('aria-current', String(c.dataset.slug === state.sel)); }); }
   listEl.addEventListener('click', function (e) {
     var c = e.target.closest('.card'); if (!c) return;
+    if (narrow.matches) sheet(false);
     focusObj(c.dataset.slug);
-    if (matchMedia('(max-width:900px)').matches) document.getElementById('side').scrollIntoView({ block: 'end' });
   });
   function focusObj(slug) {
     var m = state.markers[slug]; if (!m) return;
@@ -139,8 +157,22 @@
   qs.forEach(function (inp) {
     inp.addEventListener('input', function () { state.q = inp.value; qs.forEach(function (o) { if (o !== inp) o.value = inp.value; }); clearTimeout(qt); qt = setTimeout(render, 150); });
   });
-  var sideT = document.getElementById('sidetoggle');
-  sideT.onclick = function () { var s = document.getElementById('side'); var c = s.classList.toggle('collapsed'); sideT.setAttribute('aria-expanded', String(!c)); setTimeout(function () { map.invalidateSize(); }, 50); };
+  // ---------- Lembar daftar dan filter (layar sempit) ----------
+  var narrow = matchMedia('(max-width:900px)');
+  var side = document.getElementById('side'), scrim = document.getElementById('scrim'), sheetFrom = null;
+  function sheet(open, focusEl) {
+    side.classList.toggle('open', open);
+    scrim.hidden = !open;
+    ['bList', 'bFilter'].forEach(function (id) { document.getElementById(id).setAttribute('aria-expanded', String(open)); });
+    if (open) { sheetFrom = document.activeElement; (focusEl || document.getElementById('sideclose')).focus({ preventScroll: true }); }
+    else if (sheetFrom && sheetFrom.focus) { sheetFrom.focus({ preventScroll: true }); sheetFrom = null; }
+  }
+  document.getElementById('bList').onclick = function () { sheet(true); };
+  document.getElementById('bFilter').onclick = function () { sheet(true, document.getElementById('q2')); };
+  document.getElementById('sideclose').onclick = function () { sheet(false); };
+  scrim.onclick = function () { sheet(false); };
+  narrow.addEventListener('change', function () { if (!narrow.matches) sheet(false); setTimeout(function () { map.invalidateSize(); }, 50); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && side.classList.contains('open') && !drawer.classList.contains('open')) sheet(false); });
 
   // ---------- Laci detail (alamat #slug) ----------
   var drawer = document.getElementById('drawer'), dbody = document.getElementById('dbody');
@@ -184,11 +216,21 @@
       g.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
     }
     document.getElementById('share').onclick = function () { CB.copyText(location.origin + '/#' + o.slug); };
+    if (!drawer.classList.contains('open')) drawerFrom = document.activeElement;
     drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
-    document.getElementById('dclose').focus();
+    document.getElementById('dclose').focus({ preventScroll: true });
     if (state.markers[o.slug] && state.sel !== o.slug) focusObj(o.slug);
   }
-  function closeDetail() { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); }
+  var drawerFrom = null;
+  function closeDetail() {
+    var was = drawer.classList.contains('open');
+    drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true');
+    if (!was) return;
+    // kembalikan fokus tanpa menggulir halaman
+    var t = drawerFrom && document.contains(drawerFrom) ? drawerFrom : document.getElementById('map');
+    if (t === document.getElementById('map')) t.setAttribute('tabindex', '-1');
+    t.focus({ preventScroll: true }); drawerFrom = null;
+  }
   document.getElementById('dclose').onclick = function () { history.replaceState(null, '', location.pathname); closeDetail(); };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drawer.classList.contains('open')) document.getElementById('dclose').click(); });
   function route() { var h = decodeURIComponent(location.hash.slice(1)); if (h) openDetail(h); else closeDetail(); }
