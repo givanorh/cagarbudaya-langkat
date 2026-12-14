@@ -3,7 +3,7 @@
 (async function () {
   'use strict';
   var esc = CB.esc, $ = function (id) { return document.getElementById(id); };
-  var S = { items: [], filter: 'semua', q: '', cur: null, dirty: false, meta: null };
+  var S = { items: [], filter: 'semua', q: '', cur: null, dirty: false, meta: null, queue: [] };
   var form = $('form');
   var TEXT = ['nama', 'nama_lain', 'status', 'kategori', 'peringkat', 'sk_nomor', 'sk_tanggal', 'no_registrasi', 'lat', 'lon', 'akurasi', 'kecamatan', 'desa', 'alamat',
     'periode', 'bahan', 'kondisi', 'pemilik', 'pengelola', 'ringkasan', 'deskripsi', 'sumber', 'catatan_internal'];
@@ -123,7 +123,29 @@
 
   // ---------- Formulir ----------
   function markDirty() { S.dirty = true; }
-  form.addEventListener('input', function (e) { var n = e.target.name; if (n && (TEXT.indexOf(n) >= 0 || n === 'nilai' || n === 'terbit')) markDirty(); });
+  form.addEventListener('input', function (e) { var n = e.target.name; if (n && (TEXT.indexOf(n) >= 0 || n === 'nilai' || n === 'terbit')) markDirty(); if (n === 'terbit') renderPub(); });
+
+  // ---------- Status tayang ----------
+  function renderPub() {
+    var o = S.cur, on = form.terbit.checked, saved = !!(o && o.terbit);
+    var el = $('pubstate');
+    if (saved && on) {
+      el.className = 'pubstate';
+      el.innerHTML = '<b>Terbit</b><span>Objek ini tampil di peta publik.</span>' + (o.slug ? ' <a href="/#' + encodeURIComponent(o.slug) + '" target="_blank" rel="noopener">Lihat di peta</a>' : '');
+    } else if (on) {
+      el.className = 'pubstate draf';
+      el.innerHTML = '<b>Akan diterbitkan</b><span>Klik Simpan agar objek tampil di peta publik.</span>';
+    } else {
+      el.className = 'pubstate draf';
+      el.innerHTML = '<b>Draf</b><span>' + (o ? 'Objek ini tersimpan tetapi belum tampil di peta publik.' : 'Objek baru tersimpan sebagai draf dan belum tampil di peta publik.') + '</span>' +
+        '<button type="button" class="pri" id="pubnow">' + (o ? 'Terbitkan sekarang' : 'Simpan dan terbitkan') + '</button>';
+      $('pubnow').onclick = function () { form.terbit.checked = true; markDirty(); renderPub(); form.requestSubmit ? form.requestSubmit() : $('save').click(); };
+    }
+  }
+  $('gofoto').onclick = function () {
+    $('fsfoto').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var f = $('ffile'); if (f) f.click();
+  };
   window.addEventListener('beforeunload', function (e) { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
   form.ringkasan.addEventListener('input', function () { $('rcount').textContent = form.ringkasan.value.length + '/400'; });
 
@@ -150,7 +172,9 @@
     S.dirty = false;
     drawOthers();
     setTimeout(function () { mmap.invalidateSize(); }, 50);
+    clearQueue();
     renderFiles();
+    renderPub();
     renderList();
     history.replaceState(null, '', o ? '#' + o.id : location.pathname);
     $('edit').scrollTop = 0;
@@ -181,7 +205,14 @@
     $('save').disabled = true;
     try {
       var o = S.cur ? await CB.api('/api/objek/' + S.cur.id, { method: 'PUT', body: payload() }) : await CB.api('/api/objek', { method: 'POST', body: payload() });
-      S.dirty = false; CB.toast('Tersimpan: ' + o.kode);
+      S.dirty = false;
+      var nq = S.queue.length;
+      if (nq) {
+        try { await uploadFiles(o.id, S.queue.map(function (q) { return q.file; })); }
+        catch (e2) { CB.toast('Objek tersimpan, tetapi foto gagal diunggah: ' + e2.message); }
+        o = await CB.api('/api/objek/' + o.id);
+      }
+      CB.toast((o.terbit ? 'Tersimpan dan terbit: ' : 'Tersimpan sebagai draf (belum tampil di peta): ') + o.kode + (nq ? ', ' + nq + ' foto diunggah' : ''));
       await loadList(); fill(o);
     } catch (err) { showErrors(err); }
     finally { $('save').disabled = false; }
@@ -196,7 +227,7 @@
   // ---------- Foto dan SK ----------
   function renderFiles() {
     var o = S.cur;
-    if (!o) { $('fotobox').innerHTML = 'Simpan objek terlebih dahulu.'; $('skbox').innerHTML = 'Simpan objek terlebih dahulu.'; return; }
+    if (!o) { $('skbox').innerHTML = 'Simpan objek terlebih dahulu.'; renderFotoBox(null); return; }
     $('skbox').innerHTML = (o.sk_url ? '<a href="' + encodeURI(o.sk_url) + '" target="_blank" rel="noopener">Lihat PDF SK</a> <button type="button" class="danger" id="skdel">Hapus PDF</button><br>' : '') +
       '<span class="upl"><input type="file" id="skfile" accept="application/pdf"><button type="button" id="skup">' + (o.sk_url ? 'Ganti PDF' : 'Unggah PDF') + '</button></span>';
     $('skup').onclick = async function () {
@@ -208,25 +239,7 @@
       if (!(await confirmDlg('Hapus PDF SK?', 'Berkas PDF akan dihapus permanen.', 'Hapus'))) return;
       try { await CB.api('/api/objek/' + o.id + '/sk', { method: 'DELETE' }); refresh(); } catch (e) { CB.toast(e.message); }
     };
-    var fotos = o.foto || [];
-    $('fotobox').className = '';
-    $('fotobox').innerHTML = '<div class="photos">' + fotos.map(function (f) {
-      return '<div class="photo' + (f.utama ? ' main' : '') + '"><img src="' + encodeURI(f.thumb) + '" alt="' + esc(f.keterangan) + '"><div class="pi">' +
-        '<input data-ket="' + f.id + '" value="' + esc(f.keterangan) + '" placeholder="Keterangan" aria-label="Keterangan foto">' +
-        '<input data-src="' + f.id + '" value="' + esc(f.sumber) + '" placeholder="Sumber/fotografer" aria-label="Sumber foto">' +
-        '<div>' + (f.utama ? '<button type="button" disabled>Foto utama</button>' : '<button type="button" data-main="' + f.id + '">Jadikan utama</button>') +
-        '<button type="button" class="danger" data-fdel="' + f.id + '">Hapus</button></div></div></div>';
-    }).join('') + '</div>' +
-      '<div class="upl" style="margin-top:10px"><label>Pilih foto (JPG/PNG/WebP, maks. 10 berkas, 20 MB per berkas)<input type="file" id="ffile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple></label>' +
-      '<label>Keterangan<input id="fket" maxlength="300"></label><label>Sumber/fotografer<input id="fsrc" maxlength="300"></label><button type="button" id="fup">Unggah foto</button></div>';
-    $('fup').onclick = async function () {
-      var files = $('ffile').files; if (!files.length) return CB.toast('Pilih foto terlebih dahulu');
-      var fd = new FormData(); Array.prototype.forEach.call(files, function (f) { fd.append('foto', f); });
-      fd.append('keterangan', $('fket').value); fd.append('sumber', $('fsrc').value);
-      $('fup').disabled = true; $('fup').textContent = 'Mengunggah…';
-      try { await CB.api('/api/objek/' + o.id + '/foto', { method: 'POST', body: fd }); CB.toast(files.length + ' foto diunggah'); refresh(); }
-      catch (e) { CB.toast(e.message); $('fup').disabled = false; $('fup').textContent = 'Unggah foto'; }
-    };
+    renderFotoBox(o);
     $('fotobox').onclick = async function (e) {
       var m = e.target.closest('[data-main]'), d = e.target.closest('[data-fdel]');
       if (m) { await CB.api('/api/foto/' + m.dataset.main, { method: 'PATCH', body: { utama: true } }); refresh(); }
@@ -239,6 +252,67 @@
       if (k || s) CB.toast('Keterangan foto tersimpan');
     };
   }
+  // ---------- Unggah foto ----------
+  function clearQueue() { S.queue.forEach(function (q) { URL.revokeObjectURL(q.url); }); S.queue = []; }
+  function renderFotoBox(o) {
+    var fotos = (o && o.foto) || [];
+    var box = $('fotobox');
+    box.className = '';
+    box.innerHTML = (fotos.length ? '<div class="photos">' + fotos.map(function (f) {
+      return '<div class="photo' + (f.utama ? ' main' : '') + '"><img src="' + encodeURI(f.thumb) + '" alt="' + esc(f.keterangan) + '"><div class="pi">' +
+        '<input data-ket="' + f.id + '" value="' + esc(f.keterangan) + '" placeholder="Keterangan" aria-label="Keterangan foto">' +
+        '<input data-src="' + f.id + '" value="' + esc(f.sumber) + '" placeholder="Sumber/fotografer" aria-label="Sumber foto">' +
+        '<div>' + (f.utama ? '<button type="button" disabled>Foto utama</button>' : '<button type="button" data-main="' + f.id + '">Jadikan utama</button>') +
+        '<button type="button" class="danger" data-fdel="' + f.id + '">Hapus</button></div></div></div>';
+    }).join('') + '</div>' : '') +
+      '<div class="drop" id="fdrop"><p>' + (o ? 'Tarik foto ke sini atau pilih dari perangkat. Foto langsung diunggah.' : 'Tarik foto ke sini atau pilih dari perangkat. Foto diunggah otomatis saat objek disimpan.') + '</p>' +
+      '<button type="button" class="pri pick" id="fpick">Pilih foto</button>' +
+      '<p class="small">JPG, PNG, WebP, atau HEIC. Maksimal 10 foto per unggahan, 20 MB per foto. Foto pertama menjadi foto utama.</p>' +
+      '<input type="file" id="ffile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple hidden></div>' +
+      '<div class="fmeta"><label>Keterangan foto (opsional)<input id="fket" maxlength="300"></label><label>Sumber/fotografer (opsional)<input id="fsrc" maxlength="300"></label></div>' +
+      '<div class="queue" id="fqueue"></div><p class="fprog" id="fprog" role="status"></p>' +
+      '<button type="button" id="fup" hidden>Unggah foto</button>';
+    renderQueue();
+    $('fpick').onclick = function () { $('ffile').click(); };
+    $('ffile').onchange = function () { addFiles($('ffile').files); $('ffile').value = ''; };
+    $('fup').onclick = function () { if (S.cur && S.queue.length) uploadQueue(); };
+    var dz = $('fdrop');
+    ['dragenter', 'dragover'].forEach(function (t) { dz.addEventListener(t, function (e) { e.preventDefault(); dz.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { dz.addEventListener(t, function (e) { e.preventDefault(); dz.classList.remove('over'); }); });
+    dz.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+  }
+  function addFiles(list) {
+    var ok = Array.prototype.filter.call(list, function (f) { return /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name); });
+    if (!ok.length) return CB.toast('Pilih berkas gambar (JPG, PNG, WebP, HEIC)');
+    var big = ok.filter(function (f) { return f.size > 20 * 1024 * 1024; });
+    if (big.length) CB.toast(big.length + ' foto melebihi 20 MB dan dilewati');
+    ok.filter(function (f) { return f.size <= 20 * 1024 * 1024; }).slice(0, 10 - S.queue.length).forEach(function (f) {
+      S.queue.push({ file: f, url: URL.createObjectURL(f) });
+    });
+    renderQueue();
+    if (S.cur) uploadQueue(); else markDirty();
+  }
+  function renderQueue() {
+    var q = $('fqueue'); if (!q) return;
+    q.innerHTML = S.queue.map(function (it, i) {
+      return '<div class="q"><img src="' + it.url + '" alt=""><span>' + esc(it.file.name) + '</span>' + (S.cur ? '' : '<button type="button" data-qdel="' + i + '">Batal</button>') + '</div>';
+    }).join('');
+    $('fprog').textContent = !S.cur && S.queue.length ? S.queue.length + ' foto menunggu. Klik Simpan untuk menyimpan objek dan mengunggah foto.' : '';
+    q.onclick = function (e) { var b = e.target.closest('[data-qdel]'); if (!b) return; var it = S.queue.splice(+b.dataset.qdel, 1)[0]; URL.revokeObjectURL(it.url); renderQueue(); };
+  }
+  async function uploadFiles(id, files) {
+    var fd = new FormData(); files.forEach(function (f) { fd.append('foto', f); });
+    fd.append('keterangan', ($('fket') && $('fket').value) || ''); fd.append('sumber', ($('fsrc') && $('fsrc').value) || '');
+    if ($('fprog')) $('fprog').textContent = 'Mengunggah ' + files.length + ' foto…';
+    return CB.api('/api/objek/' + id + '/foto', { method: 'POST', body: fd });
+  }
+  async function uploadQueue() {
+    var files = S.queue.map(function (q) { return q.file; });
+    $('fpick').disabled = true;
+    try { await uploadFiles(S.cur.id, files); CB.toast(files.length + ' foto diunggah'); clearQueue(); refresh(); }
+    catch (e) { CB.toast(e.message); $('fprog').textContent = 'Gagal mengunggah: ' + e.message; $('fpick').disabled = false; }
+  }
+
   async function refresh() {
     var o = await CB.api('/api/objek/' + S.cur.id);
     var keep = S.dirty; S.cur = o; renderFiles(); S.dirty = keep; loadList();

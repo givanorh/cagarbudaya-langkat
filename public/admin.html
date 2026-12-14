@@ -55,7 +55,9 @@
       <div class="empty" id="empty"><h2>Pilih objek di daftar, atau buat objek baru</h2><p class="muted">Objek berstatus draf tidak tampil di peta publik. Objek baru dapat diterbitkan setelah nama, status, kategori, kecamatan, dan koordinat terisi.</p></div>
       <form id="form" hidden novalidate>
         <div class="fhead"><div><span id="fkode" class="muted"></span><h2 id="fname">Objek baru</h2></div>
-          <label class="toggle"><input type="checkbox" name="terbit"> <span>Terbitkan di peta publik</span></label></div>
+          <div class="fhact"><button type="button" id="gofoto">Tambah foto</button>
+          <label class="toggle"><input type="checkbox" name="terbit"> <span>Terbitkan di peta publik</span></label></div></div>
+        <div class="pubstate" id="pubstate" role="status"></div>
 
         <fieldset><legend>1. Identitas</legend>
           <div class="g2">
@@ -67,7 +69,11 @@
           </div>
         </fieldset>
 
-        <fieldset><legend>2. Penetapan</legend>
+        <fieldset id="fsfoto"><legend>2. Foto</legend>
+          <div id="fotobox"></div>
+        </fieldset>
+
+        <fieldset><legend>3. Penetapan</legend>
           <div class="g2">
             <label>Nomor SK<input name="sk_nomor" maxlength="200" placeholder="contoh: 435-26/K/2023"></label>
             <label>Tanggal SK<input name="sk_tanggal" type="date"></label>
@@ -76,7 +82,7 @@
           </div>
         </fieldset>
 
-        <fieldset><legend>3. Lokasi</legend>
+        <fieldset><legend>4. Lokasi</legend>
           <label>Tempel tautan Google Maps atau koordinat
             <span class="inline"><input id="gpaste" placeholder="https://maps.app.goo.gl/… atau 3.891568, 98.423989"><button type="button" id="gbtn">Ambil</button></span></label>
           <p class="muted small">Atau klik di peta untuk menaruh titik, lalu geser penanda bila perlu.</p>
@@ -93,7 +99,7 @@
           </div>
         </fieldset>
 
-        <fieldset><legend>4. Fisik dan pengelolaan</legend>
+        <fieldset><legend>5. Fisik dan pengelolaan</legend>
           <div class="g2">
             <label>Periode / tahun pembuatan<input name="periode" maxlength="120" placeholder="contoh: 1899-1902"></label>
             <label>Bahan utama<input name="bahan" maxlength="200"></label>
@@ -103,17 +109,13 @@
           </div>
         </fieldset>
 
-        <fieldset><legend>5. Narasi</legend>
+        <fieldset><legend>6. Narasi</legend>
           <label>Ringkasan <small>(tampil di jendela ringkasan peta, maks. 400 karakter) <span id="rcount"></span></small><textarea name="ringkasan" maxlength="400" rows="3"></textarea></label>
           <label>Deskripsi lengkap <small>(pisahkan paragraf dengan baris kosong)</small><textarea name="deskripsi" rows="8"></textarea></label>
           <div class="checks" role="group" aria-label="Nilai penting"><span>Nilai penting</span>
             <label><input type="checkbox" name="nilai" value="sejarah"> Sejarah</label><label><input type="checkbox" name="nilai" value="ilmu pengetahuan"> Ilmu pengetahuan</label><label><input type="checkbox" name="nilai" value="pendidikan"> Pendidikan</label><label><input type="checkbox" name="nilai" value="agama"> Agama</label><label><input type="checkbox" name="nilai" value="kebudayaan"> Kebudayaan</label>
           </div>
           <label>Sumber / rujukan<textarea name="sumber" rows="3"></textarea></label>
-        </fieldset>
-
-        <fieldset><legend>6. Foto</legend>
-          <div id="fotobox" class="muted">Simpan objek terlebih dahulu.</div>
         </fieldset>
 
         <fieldset><legend>7. Catatan internal <small>(tidak tampil di publik)</small></legend>
