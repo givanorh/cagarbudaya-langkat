@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Life } from './life.js';
+import { conformRoads } from './roads.js';
 
 const BASE = '/model3d/';
 const $ = s => document.querySelector(s);
@@ -24,7 +25,7 @@ const st = {
 const canvas = $('#cv');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
 } catch (e) {
   $('#stage').classList.add('nogl');
   $('#info').innerHTML = '<h2>Peramban tidak mendukung WebGL</h2><p>Tampilan 3D memerlukan WebGL. Coba buka halaman ini dengan Chrome, Edge, Firefox, atau Safari versi terbaru.</p>';
@@ -92,6 +93,11 @@ const texLoader = new THREE.TextureLoader();
 const waterN = texLoader.load(BASE + 'tex/water_n.jpg');
 waterN.wrapS = waterN.wrapT = THREE.RepeatWrapping;
 const waterMat = new THREE.MeshStandardMaterial({ name: 'M_water', color: '#5a7a70', roughness: 0.05, metalness: 0.0, normalMap: waterN, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 1.9 });
+const anisotropy = Math.min(lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+function filterMaps(m) {
+  if (m?.map) m.map.anisotropy = anisotropy;
+  if (m?.normalMap) m.normalMap.anisotropy = anisotropy;
+}
 function fixMaterials(root) {
   root.traverse(o => {
     if (!o.isMesh) return;
@@ -99,7 +105,7 @@ function fixMaterials(root) {
     if (m && m.name === 'M_water') { o.material = waterMat; o.receiveShadow = false; o.castShadow = false; return; }
     o.castShadow = true;
     o.receiveShadow = true;
-    if (m && m.map) m.map.anisotropy = 4;
+    filterMaps(m);
   });
 }
 
@@ -242,11 +248,11 @@ async function buildKawasan() {
   st.kawasan = grp;
   const [env, base, props] = await Promise.all([st.env ? st.env : getJSON('env.json'), loadGLTF('env-base.gltf'), loadGLTF('env-props.gltf')]);
   st.env = env;
+  conformRoads(base.scene);
   fixMaterials(base.scene);
   base.scene.traverse(o => {
     if (!o.isMesh) return;
     if (/Medan|Jalan_laterite/.test(o.name)) o.castShadow = false;
-    if (o.material && o.material.name === 'M_laterite') { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -8; }
   });
   grp.add(base.scene);
   // instans rumah dan vegetasi
@@ -276,7 +282,7 @@ async function buildKawasan() {
       im.receiveShadow = !veg;
       im.computeBoundingSphere();
       im.userData = { n, veg };
-      if (m.material && m.material.map) m.material.map.anisotropy = 4;
+      filterMaps(m.material);
       grp.add(im);
       st.instanced.push(im);
     });
