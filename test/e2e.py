@@ -38,7 +38,7 @@ async def main():
         await pg.goto(BASE + '/admin'); await pg.wait_for_selector('#flogin:visible')
         await pg.fill('[name=password]', 'salah-sandi'); await pg.click('#flogin button[type=submit]'); await pg.wait_for_timeout(300)
         check('admin: sandi salah ditolak', 'salah' in await pg.inner_text('#lerr'))
-        await pg.fill('[name=password]', PW); await pg.click('#flogin button[type=submit]'); await pg.wait_for_selector('#adm:not([hidden]) .it')
+        await pg.fill('[name=password]', PW); await pg.click('#flogin button[type=submit]'); await pg.wait_for_selector('#adm:not([hidden]) .it'); check('admin: kotak login tidak terlihat setelah masuk', not await pg.locator('#login').is_visible())
         await pg.wait_for_timeout(400); n = await pg.locator('.it').count(); print('  jumlah item admin =', n); check('admin: daftar memuat 14 objek termasuk draf', n == 14)
         await pg.click('#new'); await pg.fill('[name=nama]', 'Masjid Raya Stabat (uji)')
         await pg.select_option('[name=kategori]', 'bangunan')
