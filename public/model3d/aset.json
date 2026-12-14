@@ -160,9 +160,9 @@
    "peta": false,
    "potret": true,
    "ringkasan": "Sultan Abdul Aziz memerintah Kesultanan Langkat pada 1893–1927. Potret ini menampilkan beliau dalam seragam biru dengan sulaman emas, tanda pangkat berjumbai di bahu kiri, dan penutup kepala berhias daun.",
-   "rekonstruksi": "Dua foto menjadi acuan potret ini. Seragam biru mengikuti foto berwarna, sedangkan celana putih dan sarung tangan mengacu pada foto hitam putih. Tekstur wajah dibuat dengan bantuan AI. Proporsi tubuh, bagian belakang pakaian, dan sepatu merupakan perkiraan.",
+   "rekonstruksi": "Wajah dan seragam biru mengacu pada dua potret Sultan. Foto karya Carl J. Kleingrothe tahun 1911 di Rijksmuseum (RP-F-2013-23-19) memberi acuan untuk sikap berdiri dan jatuhnya celana hingga sepatu. Postur, warna, dan detail yang tidak terekam di foto merupakan interpretasi. Tekstur wajah serta pakaian dibuat dengan bantuan AI.",
    "file": "sultan-abdul-aziz.glb",
-   "ukuran": "Tinggi model termasuk penutup kepala sekitar 1,77 m. Tinggi badan Sultan tidak diketahui dari kedua foto"
+   "ukuran": "Tinggi model dari sol sepatu hingga puncak penutup kepala sekitar 164 cm. Ukuran ini dipilih untuk rekonstruksi digital"
   }
  ]
 }

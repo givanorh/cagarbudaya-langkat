@@ -73,12 +73,18 @@ Halaman `/3d` menampilkan model 3D cagar budaya Tanjung Pura yang dapat diputar 
 
 Buka [galeri Sultan Abdul Aziz](https://cagarbudaya.zivdec.io/3d#sultan-abdul-aziz) di situs atau unduh [model GLB](public/model3d/sultan-abdul-aziz.glb). Galeri menampilkan pose berdiri. Model ini tidak ditempatkan di peta kawasan.
 
-<img src="tools/model3d/sultan-abdul-aziz.jpg" width="300" alt="Pratinjau model dari penutup kepala hingga sepatu">
+[![Pose berdiri dari depan dan samping serta cuplikan langkah Sultan](tools/model3d/sultan-abdul-aziz-views.jpg)](tools/model3d/sultan-abdul-aziz.jpg)
 
-Dua foto menjadi acuan. Tekstur wajah dibuat dengan bantuan AI. Seragam biru mengikuti potret berwarna, sementara celana dan sarung tangan mengikuti foto hitam putih. Proporsi tubuh, punggung, dan sepatu merupakan interpretasi artistik.
+Dua potret menjadi acuan wajah dan busana. Warna biru dan sulaman daun mengikuti potret berwarna. Celana terang dan garis di sisi luar kaki mengacu pada potret hitam putih. Potret seluruh tubuh membantu memperkirakan posisi tangan, lipatan celana, dan bentuk sepatu.
+
+- [Rijksmuseum, RP-F-2013-23-19](https://id.rijksmuseum.nl/200792131), foto karya Carl J. Kleingrothe bertanggal 28 Mei 1911.
+- [Rijksmuseum, RP-F-2003-106-2](https://www.rijksmuseum.nl/nl/collectie/object/Portret-van-Sultan-Abdoel-Aziz-Abdoel-Djalil-Rachmat-Sjah--69773d3ca1ce6fe67eb66ce499d07c3e), potret dari album foto Sumatra, 1900–1919.
+- [Wereldmuseum Amsterdam, TM-10018806](https://commons.wikimedia.org/wiki/File:COLLECTIE_TROPENMUSEUM_Portret_van_de_sultan_van_Langkat_TMnr_10018806.jpg), potret sekitar 1923.
+
+Proporsi tubuh yang sedikit gempal dan perut yang menonjol mengikuti arahan rekonstruksi. Ukuran yang tercantum di katalog museum merujuk pada lembar foto. Tinggi badan Sultan tidak dapat dipastikan dari foto-foto itu. Tekstur wajah dan pakaian dibuat dengan bantuan AI. Pose, langkah, cincin, dan detail di bagian belakang seragam merupakan interpretasi artistik.
 
 #### Menggunakan klip berjalan
 
-Berkas GLB menyertakan tekstur, kerangka 21 tulang dan klip `Walk` berdurasi 1,2 detik. Model menghadap +Z dengan sumbu atas +Y dan telapak sepatu pada Y = 0. Tinggi model termasuk penutup kepala sekitar 1,77 m.
+Berkas GLB menyertakan tekstur, kerangka 21 tulang dan klip `Walk` berdurasi 1,2 detik. Model menghadap +Z dengan sumbu atas +Y dan telapak sepatu pada Y = 0. Tinggi model termasuk penutup kepala sekitar 1,64 m.
 
-Klip berulang di tempat. Untuk menggerakkan tokoh di sepanjang jalur, gunakan `THREE.AnimationMixer` pada `gltf.scene`, mainkan `gltf.animations.find(clip => clip.name === 'Walk')`, lalu panggil `mixer.update(dt)` setiap bingkai dengan `dt` dalam detik. Gerakkan grup induk ke depan sekitar 0,8 m/detik pada kecepatan klip normal. Sesuaikan perpindahan dengan skala model dan kecepatan putar klip.
+Klip berulang di tempat. Untuk menggerakkan tokoh di sepanjang jalur, gunakan `THREE.AnimationMixer` pada `gltf.scene`, mainkan `gltf.animations.find(clip => clip.name === 'Walk')`, lalu panggil `mixer.update(dt)` setiap bingkai dengan `dt` dalam detik. Gerakkan grup induk ke depan sekitar 0,72 m/detik pada kecepatan klip normal. Sesuaikan perpindahan dengan skala model dan kecepatan putar klip.
